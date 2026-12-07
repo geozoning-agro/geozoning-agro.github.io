@@ -65,6 +65,24 @@
   stats.fieldCoverage=expected?Math.min(1,stats.valid/expected):0;
   return {item,geometry,epsg,origin:r.origin,step:r.step,width:r.width,height:r.height,values,mask,stats,rejected,calibration:{red:r.meta,nir:n.meta},computedAt:new Date().toISOString()};
  }
+ async function loadVisual(item,result,deps,signal){
+  const asset=item.assets?.visual;
+  if(!asset?.href)throw Error('Для этой сцены цветное изображение недоступно.');
+  const url=new URL(asset.href);
+  if(url.protocol!=='https:'||!url.hostname.endsWith('.amazonaws.com'))throw Error('Неподдерживаемое хранилище цветного снимка.');
+  const tiff=await deps.GeoTIFF.fromUrl(url.href,{allowFullFile:false,blockSize:65536,cacheSize:40},signal);
+  const image=await tiff.getImage(),origin=image.getOrigin(),resolution=image.getResolution();
+  if(!(resolution[0]>0)||Math.abs(resolution[1]+resolution[0])>.001||image.getSamplesPerPixel()<3)throw Error('Цветное изображение имеет неподдерживаемый формат.');
+  const left=Math.max(0,Math.floor((result.origin[0]-origin[0])/resolution[0]));
+  const top=Math.max(0,Math.floor((origin[1]-result.origin[1])/resolution[0]));
+  const right=Math.min(image.getWidth(),Math.ceil((result.origin[0]+result.width*result.step-origin[0])/resolution[0]));
+  const bottom=Math.min(image.getHeight(),Math.ceil((origin[1]-(result.origin[1]-result.height*result.step))/resolution[0]));
+  if(right<=left||bottom<=top)throw Error('Цветной снимок не покрывает выбранное поле.');
+  const scale=Math.min(1,900/Math.max(right-left,bottom-top)),width=Math.max(1,Math.round((right-left)*scale)),height=Math.max(1,Math.round((bottom-top)*scale));
+  const bands=await image.readRasters({window:[left,top,right,bottom],width,height,samples:[0,1,2],resampleMethod:'nearest',signal});
+  signal?.throwIfAborted();
+  return {bands,width,height,origin:[origin[0]+left*resolution[0],origin[1]-top*resolution[0]],stepX:(right-left)*resolution[0]/width,stepY:(bottom-top)*resolution[0]/height};
+ }
  function geotiff(result){
   // Minimal TIFF 6.0: one uncompressed Float32 strip, explicit UTM GeoKeys and nodata.
   const {width,height,origin,epsg,values,step}=result;crs(epsg);
@@ -81,6 +99,6 @@
   for(let i=0;i<values.length;i++)view.setFloat32(pixelOffset+i*4,Number.isFinite(values[i])?values[i]:-9999,true);
   return buffer;
  }
- return {API,COLLECTION,inside,bounds,area,validate,crs,ndvi,classify,colors,summarize,sample,compare,search,load,geotiff};
+ return {API,COLLECTION,inside,bounds,area,validate,crs,ndvi,classify,colors,summarize,sample,compare,search,load,loadVisual,geotiff};
 });
 
