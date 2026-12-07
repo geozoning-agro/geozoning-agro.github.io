@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow,noarchive,nosnippet">
-<title>GeoZoning — спутниковая диагностика полей</title>
+<link rel="icon" href="geozoning-mark.png"><title>GeoZoning — спутниковая диагностика полей</title>
 <meta name="description" content="GeoZoning: спутниковая диагностика полей, карты NDVI, сравнение дат, оценка посевов и план полевого осмотра.">
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2313463a'/%3E%3Cpath d='M7 23V9h5v14m4 0V9h9v5h-9m0 4h9v5h-9' fill='none' stroke='%23bce66e' stroke-width='2'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="style.css">
@@ -14,7 +14,7 @@
 <link rel="stylesheet" href="navigation.css?v=13">
 <link rel="stylesheet" href="field-hub.css?v=1">
 <link rel="stylesheet" href="ai-demo.css">
-<link rel="stylesheet" href="vendor/leaflet.css"><link rel="stylesheet" href="satellite.css?v=12"><link rel="stylesheet" href="field-tools.css?v=1"><link rel="stylesheet" href="risk-center.css?v=1"></head>
+<link rel="stylesheet" href="vendor/leaflet.css"><link rel="stylesheet" href="satellite.css?v=12"><link rel="stylesheet" href="field-tools.css?v=1"><link rel="stylesheet" href="risk-center.css?v=1"><link rel="stylesheet" href="field-update.css"></head>
 <body>
 <header class="topbar"><a class="brand" href="#" aria-label="GeoZoning — главная"><span class="brandmark">▥</span>GeoZoning<span class="brandlabel">FIELD INTELLIGENCE</span></a><span class="local-note">Версия 9 · спутник + поле</span><button class="quiet" id="helpButton">Как это работает</button></header>
 <main>
@@ -54,6 +54,6 @@
 </main>
 <div id="toast" role="alert" hidden></div>
 <dialog id="helpDialog"><button class="close" id="closeHelp" aria-label="Закрыть">×</button><div class="eyebrow">КОРОТКАЯ ИНСТРУКЦИЯ</div><h2>Как читать карту</h2><p>Загрузите JPG, PNG или WebP: анализ запускается автоматически. В каждой ячейке считается доля зелёных пикселей среди пригодных для оценки.</p><p><strong>Красный — мало зелени</strong> (меньше 25%). <strong>Жёлтый — средне</strong> (25–60%). <strong>Зелёный — много</strong> (от 60%). Пороги можно изменить. <strong>Серый</strong> — недостаточно данных из-за темноты, засветки или прозрачности.</p><p>Соседние ячейки одного класса объединяются в участки с номерами. Нажмите на участок на карте или в списке. Кнопки легенды показывают выбранный класс; «Все зоны» возвращает полную карту. В однородном снимке может быть один класс — приложение не придумывает различия.</p><p>Чтобы исключить дорогу или фон, нажмите «Обвести поле на снимке», поставьте минимум три точки по периметру и примените границу. Геоэкспорт сохраняет ступенчатые границы ячеек. Точность зависит от детальности и ручной привязки.</p><p>Тени, освещение, почва и фаза роста влияют на результат. Зелёный цвет не доказывает здоровье растения. Это RGB-оценка покрытия, не NDVI и не диагноз. Демо искусственное. Для точной GIS-карты нужен ортофотоплан севером вверх: GPS центра фотографии недостаточно.</p><p>Снимок обрабатывается на вашем устройстве и не сохраняется после закрытия страницы.</p><button class="primary" id="helpDone">Понятно</button></dialog>
-<script src="analysis.js"></script><script src="advice.js"></script><script src="corn.js"></script><script src="project.js"></script><script src="ai-demo.js"></script><script src="app-v2.js"></script><script src="workspace.js"></script><script src="advisor-ui.js"></script><script src="corn-ui.js?v=11"></script><script src="navigation.js?v=14"></script><script src="field-hub.js?v=1"></script><script src="ai-ui.js"></script>
-<script src="satellite-core.js"></script><script src="satellite.js?v=18"></script></body></html>
+<script src="analysis.js"></script><script src="advice.js"></script><script src="corn.js"></script><script src="project.js"></script><script src="ai-demo.js"></script><script src="app-v2.js"></script><script src="workspace.js"></script><script src="advisor-ui.js"></script><script src="corn-ui.js?v=11"></script><script src="navigation.js?v=15"></script><script src="field-hub.js?v=1"></script><script src="ai-ui.js?v=2"></script>
+<script src="satellite-core.js"></script><script src="satellite.js?v=19"></script></body></html>
 

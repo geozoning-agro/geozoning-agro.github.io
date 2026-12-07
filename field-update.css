@@ -1,0 +1,21 @@
+.side-mark img{display:block;object-fit:contain}
+.side-mark{background:#f6f7ed}
+.field-tools-grid{grid-template-columns:minmax(0,1fr)}
+.sat-controls .field-weather{padding:16px;border-left:3px solid #96ad78}
+.field-weather details{margin-top:10px}
+.field-weather summary{color:#315f47;cursor:pointer;font-size:13px;font-weight:600}
+.sat-controls .weather-days{grid-template-columns:repeat(2,minmax(0,1fr))}
+.season-picker{border:0;padding:0;margin:12px 0 18px;min-width:0}
+.season-picker legend{font-weight:600;margin-bottom:8px}
+.season-picker select{width:auto;margin-left:6px}
+.season-months{display:grid;grid-template-columns:repeat(auto-fit,minmax(100px,1fr));gap:7px;margin-top:12px}
+.season-months label{display:flex;align-items:center;gap:7px;border:1px solid #cedbc7;border-radius:8px;padding:8px;cursor:pointer}
+.season-months input{width:auto;accent-color:#245640}
+.season-months label:has(:checked){background:#e6efdb}
+.season-months label:has(:disabled){opacity:.5}
+.season-empty[hidden],.season-viewer[hidden]{display:none}
+#aiEnable{margin:0 6px 6px 0}
+.ai-message p{white-space:pre-line}
+#aiStop{margin-left:6px}
+@media(max-width:600px){.season-months{grid-template-columns:repeat(3,minmax(0,1fr))}}
+
