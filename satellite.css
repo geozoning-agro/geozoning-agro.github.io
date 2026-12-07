@@ -53,3 +53,18 @@ body[data-page=satellite] .sat-map-card:fullscreen .sat-timeline{display:none}
 /* True-colour view from the same Sentinel-2 scene as the NDVI result. */
 .sat-visual{margin:8px 0 22px;padding:17px;border:1px solid #dce5d2;border-radius:12px;background:#f7faf1}.sat-visual-head,.sat-visual-foot{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}.sat-visual-head h4{font-size:19px;margin:6px 0}.sat-visual-head p{font-size:12px;color:#62735c;margin:0 0 12px}.sat-visual-frame{display:grid;place-items:center;min-height:180px;max-height:500px;overflow:hidden;border-radius:9px;background:#e1e8dc}.sat-visual-frame canvas{display:block;max-width:100%;max-height:500px;width:auto;height:auto;object-fit:contain}.sat-visual-frame canvas[hidden]{display:none}.sat-visual-frame p{padding:25px;text-align:center;color:#5a705e;font-size:12px}.sat-visual-foot{margin:10px 0 0;font-size:11px;color:#688064;overflow-wrap:anywhere}.sat-visual-foot a{color:#245844}.sat-visual .sat-help{margin-bottom:0}.sat-visual-dialog{width:min(94vw,1100px);max-height:94vh;border:0;border-radius:15px;padding:16px;background:#fff;color:#203e31;box-shadow:0 22px 70px #112c2299}.sat-visual-dialog::backdrop{background:#102c27b8}.sat-visual-dialog>div{display:flex;align-items:center;justify-content:space-between;gap:15px;margin-bottom:12px}.sat-visual-dialog button{font-size:22px;line-height:1;padding:5px 12px}.sat-visual-dialog img{display:block;max-width:100%;max-height:calc(94vh - 110px);margin:auto}.sat-visual-dialog p{font-size:11px;color:#6b796b;margin:10px 0 0}@media(max-width:600px){.sat-visual{padding:12px}.sat-visual-head h4{font-size:17px}}
 
+/* A clean field outline while viewing the analysis; handles appear only during editing. */
+#satMap .sat-field-outline{filter:drop-shadow(0 1px 3px #142920) drop-shadow(0 0 1px #142920);stroke:#fff;stroke-width:4.5px}
+body[data-page=satellite] #satMapEdit{background:#fff;border-color:#cddacf;color:#24513d}
+body[data-page=satellite] #satMapEdit[aria-pressed=true]{background:#e5efdc;border-color:#a6c38c;color:#204b37}
+body[data-page=satellite] .sat-map-bottom input[type=range]{accent-color:#245a45}
+body[data-page=satellite] .sat-legend .sat-gradient-legend{min-width:min(360px,100%)}
+body[data-page=satellite] .sat-map-top{display:grid;grid-template-columns:minmax(150px,1fr) minmax(240px,1.3fr);gap:9px 14px;align-items:center}
+body[data-page=satellite] .sat-map-inline-search{width:100%;order:unset;grid-template-columns:27px minmax(0,1fr) auto auto auto}
+body[data-page=satellite] .sat-map-actions{grid-column:1/-1;max-width:none;margin:0;justify-content:flex-start}
+body[data-page=satellite] .sat-map-actions button{padding:7px 9px}
+body[data-page=satellite] .sat-map-card:fullscreen .sat-map-top{grid-template-columns:minmax(155px,.7fr) minmax(280px,1fr) minmax(450px,1.5fr)}
+body[data-page=satellite] .sat-map-card:fullscreen .sat-map-actions{grid-column:auto;justify-content:flex-end}
+@media(max-width:1100px){body[data-page=satellite] .sat-map-top{grid-template-columns:1fr}body[data-page=satellite] .sat-map-inline-search{grid-column:1/-1}body[data-page=satellite] .sat-map-actions{grid-column:1/-1}body[data-page=satellite] .sat-map-card:fullscreen .sat-map-top{grid-template-columns:1fr 1fr}body[data-page=satellite] .sat-map-card:fullscreen .sat-map-actions{grid-column:1/-1;justify-content:flex-start}}
+@media(max-width:600px){body[data-page=satellite] .sat-map-card:fullscreen .sat-map-top{grid-template-columns:1fr}body[data-page=satellite] .sat-map-actions{gap:4px}body[data-page=satellite] .sat-map-actions button{padding:7px 8px}}
+
