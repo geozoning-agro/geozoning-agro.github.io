@@ -5,6 +5,24 @@
 .field-weather details{margin-top:10px}
 .field-weather summary{color:#315f47;cursor:pointer;font-size:13px;font-weight:600}
 .sat-controls .weather-days{grid-template-columns:repeat(2,minmax(0,1fr))}
+
+.sat-controls .field-weather{border:1px solid #d5e4d7;border-left:3px solid #80ad91;background:linear-gradient(155deg,#f7fbf6 0%,#ffffff 72%);box-shadow:0 12px 30px #244b3b0d}
+.field-weather .field-tool-head{align-items:flex-start}.field-weather .field-tool-head h3{margin-bottom:13px}
+.field-weather .field-tool-badge{max-width:106px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.weather-now{display:grid;grid-template-columns:66px minmax(0,1fr);gap:8px 11px;align-items:center;margin:3px 0 11px;padding:13px 12px;border:1px solid #dce8e2;border-radius:14px;background:linear-gradient(135deg,#d9ebec,#eef6ef);color:#244b4b}
+.weather-now[data-kind=sun]{background:linear-gradient(135deg,#fff1ce,#f8f6df);border-color:#f0e2bd;color:#66522d}
+.weather-now[data-kind=rain],.weather-now[data-kind=storm]{background:linear-gradient(135deg,#dbe8f3,#edf3f7);border-color:#d6e2eb;color:#2f5268}
+.weather-now[data-kind=snow]{background:linear-gradient(135deg,#e1f1f8,#f2f8fb);border-color:#d7e8f0;color:#315b73}
+.weather-now[data-kind=fog],.weather-now[data-kind=loading],.weather-now[data-kind=error],.weather-now[data-kind=empty]{background:linear-gradient(135deg,#e9f1ed,#f8faf6)}
+.weather-art{width:66px;height:66px;display:grid;place-items:center;filter:drop-shadow(0 5px 7px #31566a18);animation:weather-float 5s ease-in-out infinite}.weather-art svg{display:block;width:66px;height:66px}
+@keyframes weather-float{50%{transform:translateY(-3px)}}
+@media(prefers-reduced-motion:reduce){.weather-art{animation:none}}
+.weather-now-copy{min-width:0}.weather-now-copy span{display:block;font-size:10px;font-weight:650;line-height:1.35}.weather-now-copy strong{display:block;font-size:30px;font-weight:650;line-height:1.12;letter-spacing:-1.6px;margin:2px 0}.weather-now-copy small{display:block;font-size:9px;line-height:1.4;color:#667e78}
+.weather-quick{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;gap:6px;border-top:1px solid #ffffffad;padding-top:9px}.weather-quick span{display:grid;gap:2px;font-size:9px;color:#6c827d}.weather-quick b{font-size:11px;font-weight:700;color:inherit}
+.field-weather .weather-advice{min-height:0;padding:11px 12px;font-size:11px;line-height:1.5;font-weight:550}
+.field-weather .weather-advice[data-level=snow]{background:#e8f3f8;color:#315b73}
+.field-weather details{margin-top:11px}.field-weather summary{list-style:none;padding:7px 0}.field-weather summary::-webkit-details-marker{display:none}.field-weather summary:before{content:'▸';display:inline-block;margin-right:6px;transition:transform .15s}.field-weather details[open] summary:before{transform:rotate(90deg)}
+.field-weather .weather-days article{padding:9px 7px;background:#fbfdfb}.field-weather .weather-days b{display:flex;align-items:center;gap:2px;margin:5px 0;font-size:15px}.weather-day-icon{display:inline-flex!important;width:32px;height:32px;align-items:center;justify-content:center}.weather-day-icon svg{width:31px;height:31px;display:block}
 .season-picker{border:0;padding:0;margin:12px 0 18px;min-width:0}
 .season-picker legend{font-weight:600;margin-bottom:8px}
 .season-picker select{width:auto;margin-left:6px}
