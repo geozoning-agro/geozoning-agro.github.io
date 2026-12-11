@@ -102,7 +102,50 @@
  }
  async function loadScene(index,comparison){const item=items[index];if(!item||comparison&&!current)return;cancelDraw();await run(async(signal,id)=>{status('Читаем красный и инфракрасный каналы и маску облаков. Обычно это занимает до минуты…');let result=[current,previous].find(x=>x?.item.id===item.id);if(!result){for(let attempt=0;attempt<2;attempt++){const attemptController=new AbortController();try{result=await C.load(item,geometry,{GeoTIFF,proj4},AbortSignal.any([signal,attemptController.signal]),msg=>{if(id===operation)status(msg+' · считаем только выбранное поле');});break;}catch(e){signal.throwIfAborted();if(attempt||!/fetch|Request failed|Failed to/i.test(e.message))throw e;status('Источник прервал загрузку. Повторяем один раз…');}finally{attemptController.abort();}}}signal.throwIfAborted();if(comparison){const pair=[current,result].sort((a,b)=>a.item.properties.datetime.localeCompare(b.item.properties.datetime));previous=pair[0];current=pair[1];delta=C.compare(previous,current,proj4);mode='delta';}else{current=result;previous=delta=null;mode='relative';}clearPoints();resultView();status(`Готово · ${C.label(current.item)} · видно ${fmt(current.stats.fieldCoverage*100)}% поля. Облачные пиксели скрыты, остальные показаны на карте.`);});}
  async function search(){cancelDraw();await run(async(signal)=>{status('Ищем реальные снимки в открытом каталоге…');const found=await C.search(geometry,$('satFrom').value,$('satTo').value,Number($('satCloud').value),signal,$('satSource').value);signal.throwIfAborted();items=found.items;renderScenes();$('satSourceNote').textContent=found.errors.length?`Часть каталогов не ответила: ${found.errors.join(' · ')}`:'Снимки из открытых каталогов. Пригодность поля проверяется после загрузки каналов.';status(items.length?`Найдено снимков: ${items.length}. ${found.truncated?'Показана часть архива; сузьте период. ':''}Выберите дату или запустите автоотбор.`:'Подходящих снимков нет. Увеличьте период или допустимую облачность.');});}
- async function autoAnalyzeLatest(){if(!geometry||controller)return;cancelDraw();await run(async signal=>{const boundary=JSON.stringify(geometry),today=new Date(),source=$('satSource').value;let best=null,bestItems=[],bestRange=null,bestScore=-Infinity,checked=0;for(let period=0;period<5;period++){signal.throwIfAborted();if(JSON.stringify(geometry)!==boundary)return;const to=new Date(today),from=new Date(today);to.setUTCDate(to.getUTCDate()-period*75);from.setUTCDate(from.getUTCDate()-(period+1)*75+1);const start=from.toISOString().slice(0,10),end=to.toISOString().slice(0,10);status(`Ищем пригодный снимок: ${start} — ${end}${period?' · проверяем более ранние даты':''}…`);let found;try{found=await C.search(geometry,start,end,100,signal,source);}catch(e){signal.throwIfAborted();continue;}const quota={sentinel:0,landsat:0,nasa:0},candidates=found.items.filter(item=>{const key=item._geoSource||'sentinel';if(quota[key]>=3)return false;quota[key]++;return true;}).slice(0,9);for(const item of candidates){signal.throwIfAborted();checked++;status(`Проверяем NDVI внутри поля: снимок ${checked} · ${C.label(item)} · ${date(item.properties.datetime)}…`);let result;try{result=await C.load(item,geometry,{GeoTIFF,proj4},signal);}catch(e){signal.throwIfAborted();continue;}const s=result.stats;if(s.fieldCoverage<.5||!s.valid||!Number.isFinite(s.mean))continue;const age=(Date.now()-Date.parse(item.properties.datetime))/86400000,score=s.fieldCoverage*.7+Math.min(.2,Math.max(0,s.mean)*.35)+(result.step===10?.08:0)+Math.max(0,1-age/375)*.02;if(score>bestScore){best=result;bestScore=score;bestItems=found.items;bestRange=[start,end];}}if(best&&best.stats.fieldCoverage>=.8&&best.stats.mean>=.18)break;}signal.throwIfAborted();if(JSON.stringify(geometry)!==boundary)return;if(!best){status('За последний год не найден снимок, на котором пригодно хотя бы 50% поля. Зимний снимок без NDVI не выбран. Попробуйте другое поле или период.',true);return;}items=bestItems;$('satFrom').value=bestRange[0];$('satTo').value=bestRange[1];$('satCloud').value='100';current=best;previous=delta=null;mode='relative';clearPoints();resultView();const age=Math.round((Date.now()-Date.parse(best.item.properties.datetime))/86400000);status(`Лучший пригодный снимок: ${C.label(best.item)} за ${date(best.item.properties.datetime)} · NDVI рассчитан для ${fmt(best.stats.fieldCoverage*100)}% поля.${age>30?' Снимок старше месяца: свежие даты оказались непригодны из-за снега, облаков или отсутствия покрытия.':''}`);});}
+ async function autoAnalyzeLatest(){
+  if(!geometry||controller)return;
+  cancelDraw();
+  await run(async signal=>{
+   const boundary=JSON.stringify(geometry),today=new Date(),source=$('satSource').value;
+   let best=null,bestItems=[],bestRange=null,bestScore=-Infinity,checked=0;
+   // Recent usable data is more valuable than a perfect image from another season.
+   for(let period=0;period<3;period++){
+    signal.throwIfAborted();
+    if(JSON.stringify(geometry)!==boundary)return;
+    const to=new Date(today),from=new Date(today);
+    to.setUTCDate(to.getUTCDate()-period*30);
+    from.setUTCDate(from.getUTCDate()-(period+1)*30+1);
+    const start=from.toISOString().slice(0,10),end=to.toISOString().slice(0,10);
+    status(`Ищем пригодный снимок за последние 90 дней: ${start} — ${end}…`);
+    let found;
+    try{found=await C.search(geometry,start,end,100,signal,source);}
+    catch(e){signal.throwIfAborted();continue;}
+    const quota={sentinel:0,landsat:0,nasa:0};
+    const candidates=found.items.filter(item=>{const key=item._geoSource||'sentinel';if(quota[key]>=3)return false;quota[key]++;return true;}).slice(0,9);
+    for(const item of candidates){
+     signal.throwIfAborted();
+     checked++;
+     status(`Проверяем NDVI внутри поля: снимок ${checked} · ${C.label(item)} · ${date(item.properties.datetime)}…`);
+     let result;
+     try{result=await C.load(item,geometry,{GeoTIFF,proj4},signal);}
+     catch(e){signal.throwIfAborted();continue;}
+     const s=result.stats;
+     if(s.fieldCoverage<.5||!s.valid||!Number.isFinite(s.mean))continue;
+     const age=(today-Date.parse(item.properties.datetime))/86400000;
+     const score=s.fieldCoverage*.65+(result.step===10?.05:0)+Math.max(0,1-age/90)*.3;
+     if(score>bestScore){best=result;bestScore=score;bestItems=found.items;bestRange=[start,end];}
+    }
+    if(best&&best.stats.fieldCoverage>=.8&&period===0)break;
+   }
+   signal.throwIfAborted();
+   if(JSON.stringify(geometry)!==boundary)return;
+   if(!best){status('За последние 90 дней не найден снимок, где NDVI рассчитан хотя бы для половины поля. Старый снимок автоматически не выбираем. Можно вручную расширить период и выбрать дату.',true);return;}
+   items=bestItems;$('satFrom').value=bestRange[0];$('satTo').value=bestRange[1];$('satCloud').value='100';
+   current=best;previous=delta=null;mode='relative';clearPoints();resultView();
+   const age=Math.round((today-Date.parse(best.item.properties.datetime))/86400000);
+   status(`Лучший пригодный снимок за последние 90 дней: ${C.label(best.item)} за ${date(best.item.properties.datetime)} · NDVI рассчитан для ${fmt(best.stats.fieldCoverage*100)}% поля.${age>30?' Снимок старше месяца: более свежие даты оказались непригодны.':''}`);
+  });
+ }
 
  function fieldFeature(){return {type:'Feature',geometry,properties:{name:$('satName').value||'Поле',area_ha:C.area(geometry.coordinates[0]),source:'GeoZoning user boundary',crs:'WGS84'}};}
  let scouting=[];
@@ -132,7 +175,7 @@
  }
  busy(true);$('satStop').hidden=true;status('Подготавливаем карту…');
  const findClearButton=document.createElement('button');findClearButton.type='button';findClearButton.className='primary';findClearButton.textContent='Подобрать лучший снимок';findClearButton.onclick=()=>{if(!geometry)return status('Сначала обведите поле.',true);autoAnalyzeLatest();};document.querySelector('.sat-map-bottom').append(findClearButton);
- const coverageNote=document.createElement('p');coverageNote.className='sat-pixel';coverageNote.textContent='Штриховка — нет пригодных данных. Автоотбор проверяет NDVI внутри поля и при снеге или облаках ищет более раннюю пригодную дату за последний год.';document.querySelector('.sat-map-bottom').after(coverageNote);
+ const coverageNote=document.createElement('p');coverageNote.className='sat-pixel';coverageNote.textContent='Штриховка — нет пригодных данных. Автоотбор проверяет NDVI внутри поля за последние 90 дней; более старые снимки доступны для выбора вручную.';document.querySelector('.sat-map-bottom').after(coverageNote);
  const mapSource=document.createElement('label');mapSource.className='sat-map-source';mapSource.innerHTML='<span>Спутниковые снимки</span><select id="satMapSource" aria-label="Источник снимков на карте"><option value="auto">Все источники</option><option value="sentinel">Sentinel-2 · 10 м</option><option value="landsat">Landsat 8/9 · 30 м</option><option value="nasa">NASA HLS · 30 м</option></select>'; $('satMap').append(mapSource);$('satMapSource').onchange=()=>{$('satSource').value=$('satMapSource').value;$('satSource').onchange();if(geometry)search();};
  const timeline=document.createElement('div');timeline.id='satTimeline';timeline.className='sat-timeline';timeline.hidden=true;coverageNote.before(timeline);
 // Field story uses the same observations as the map.
