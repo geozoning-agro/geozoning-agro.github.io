@@ -14,6 +14,37 @@
  function renderContext(){const d=snapshot();$('aiField').textContent=d.analyzed?(d.fieldName||'Текущее поле'):'Нет карты';$('aiZones').textContent=d.analyzed?String(d.zoneCount):'—';$('aiSamples').textContent=d.analyzed?`${d.sampledZones} зон / ${d.sampleCount} проб`:'—';$('aiVisits').textContent=d.analyzed?String(d.visited):'—';$('aiLabs').textContent=d.analyzed?String(d.labRecords):'—';$('aiReadyText').textContent=!d.analyzed?'Откройте учебный пример или загрузите снимок.':d.sampleCount&&d.visited?'Есть карта, пробы и осмотры — можно готовить сводку.':d.sampleCount?'Есть карта и пробы. Добавьте результаты осмотра.':'Карта готова. Добавьте полевые пробы и записи осмотра.';}
  const satellite=()=>window.geoSatelliteSummary?.()||null;
  const thread=$('aiThread'),form=$('aiForm'),enable=$('aiEnable'),modelStatus=$('aiModelStatus');
+ const chat=panel.querySelector('.ai-main');
+ const contextPanel=panel.querySelector('.ai-context');
+ const contextDetails=document.createElement('details');
+ contextDetails.className='ai-context-toggle';
+ contextDetails.innerHTML='<summary>Данные для ответа</summary>';
+ contextPanel.before(contextDetails);
+ contextDetails.append(contextPanel);
+ const banner=chat.querySelector('.ai-banner');
+ banner.querySelector('.ai-mode').remove();
+ const reset=document.createElement('button');
+ reset.type='button';
+ reset.className='ai-reset';
+ reset.textContent='Новый чат';
+ banner.append(reset);
+ const intro='Выберите быстрый вопрос по полю или напишите свой. Сводки по снимкам доступны сразу. Для свободного диалога включите Qwen.';
+ thread.setAttribute('role','log');
+ const questionInput=$('aiQuestion');
+ questionInput.placeholder='Задайте вопрос о поле или культуре';
+ questionInput.addEventListener('keydown',event=>{
+   if(event.key==='Enter'&&!event.shiftKey&&!event.isComposing){
+     event.preventDefault();
+     form.requestSubmit();
+   }
+ });
+ reset.onclick=()=>{
+   if(pending)stop('Генерация остановлена. Qwen можно включить снова.');
+   history.length=0;
+   thread.replaceChildren();
+   display(intro,'GeoZoning');
+   questionInput.focus();
+ };
  const history=[];
  let worker=null,ready=false,pending=null;
  function update(){
@@ -51,13 +82,13 @@
  }
  enable.onclick=()=>{
    if(worker){stop('Модель выключена. Сводки по полю доступны.');return;}
-   modelStatus.textContent='Загружаем Qwen на устройство…';enable.textContent='Отменить загрузку';
+   modelStatus.textContent='Браузер скачивает файлы Qwen. Сводки по полю уже доступны.';enable.textContent='Отменить загрузку';
    try{
      worker=new Worker('agronom-worker.js',{type:'module'});
      worker.onerror=()=>stop('Не удалось запустить модель. Проверьте сеть и свободную память, затем повторите.');
      worker.onmessage=({data})=>{
        if(data.type==='progress')modelStatus.textContent='Загрузка файла модели: '+data.percent+'%.';
-       if(data.type==='ready'){ready=true;enable.textContent='Выключить Qwen';modelStatus.textContent='Qwen готова к вопросам.';}
+       if(data.type==='ready'){ready=true;enable.textContent='Выключить Qwen';modelStatus.textContent='Qwen работает на этом устройстве.';}
        if(data.type==='answer'&&pending){
          display(data.answer,'Ответ модели Qwen · справочно');remember(pending,data.answer);pending=null;
          form.querySelector('button').disabled=false;modelStatus.textContent='Qwen готова к вопросам.';
@@ -69,7 +100,7 @@
  };
  function ask(kind,question){
    if(pending)return;
-   const user=document.createElement('div');user.className='ai-message user';user.textContent=question;thread.append(user);
+   const user=document.createElement('div');user.className='ai-message user';user.textContent=question;thread.append(user);thread.scrollTop=thread.scrollHeight;
    const photo=snapshot(),sat=satellite();
    let answer;
    if(kind==='crop'&&ready)kind='question';
@@ -97,6 +128,6 @@
  for(const event of ['field:analysis','field:source','field:invalidated','field:boundary'])document.addEventListener(event,update);
  for(const id of ['adviceStage','adviceLocation','advicePrevious'])$(id)?.addEventListener('input',update);
  new MutationObserver(()=>{if(!panel.hidden)update();}).observe(panel,{attributes:true,attributeFilter:['hidden']});
- display('Выберите источник для сводки или включите Qwen, чтобы обсудить сроки выращивания, уход и подготовку к осмотру.','GeoZoning');
+ display(intro,'GeoZoning');
  update();
 })();
