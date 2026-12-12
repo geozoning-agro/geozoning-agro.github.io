@@ -2,9 +2,9 @@
 // Navigation owns visibility only. Original controls and their listeners stay intact.
 (() => {
  const main=document.querySelector('main'),workspace=document.querySelector('.workspace');
- const paths={home:'M3 10 12 3l9 7M5 9v12h5v-7h4v7h5V9',satellite:'M4 17h16M6 17l2-7 4-3 4 3 2 7M9 21h6M12 7V3m-2 2h4',map:'m3 5 6-2 6 2 6-2v16l-6 2-6-2-6 2Zm6-2v16m6-14v16',yield:'M4 20V12m8 8V4m8 16V8M2 21h20',field:'M5 4h14v17H5zM9 2h6v5H9zm0 10 2 2 4-5m-6 9h6',reports:'M14 3H5v18h14V8Zm0 0v5h5M8 12h8m-8 4h8',assistant:'M12 3v2m0 14v2M3 12h2m14 0h2M5.6 5.6 7 7m10 10 1.4 1.4M18.4 5.6 17 7M7 17l-1.4 1.4M9 10h6v5H9z'};
+ const paths={monitor:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',home:'M3 10 12 3l9 7M5 9v12h5v-7h4v7h5V9',satellite:'M4 17h16M6 17l2-7 4-3 4 3 2 7M9 21h6M12 7V3m-2 2h4',map:'m3 5 6-2 6 2 6-2v16l-6 2-6-2-6 2Zm6-2v16m6-14v16',yield:'M4 20V12m8 8V4m8 16V8M2 21h20',field:'M5 4h14v17H5zM9 2h6v5H9zm0 10 2 2 4-5m-6 9h6',reports:'M14 3H5v18h14V8Zm0 0v5h5M8 12h8m-8 4h8',assistant:'M12 3v2m0 14v2M3 12h2m14 0h2M5.6 5.6 7 7m10 10 1.4 1.4M18.4 5.6 17 7M7 17l-1.4 1.4M9 10h6v5H9z'};
  const icon=name=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${paths[name]}"/></svg>`;
- const pages={home:['Обзор','Поле под контролем — без сложных карт','GeoZoning превращает спутниковые данные и полевые замеры в понятные зоны и следующий шаг.'],satellite:['Спутник','Посмотрите поле со спутника','Найдите место, выберите культуру и разберите поле по шагам — от свежести снимка до плана осмотра.'],map:['Анализ фото','Где растения развиваются слабее','Загрузите снимок, обведите поле и нажмите на участок, который хотите изучить.'],yield:['Аналитика поля','Аналитика поля','Сравните спутниковые снимки по месяцам и соберите годовой отчёт.'],field:['Моё поле','Вся работа по полю — в одном месте','Паспорт поля, задачи, наблюдения, затраты, история и файлы без лишних разделов.'],assistant:['ИИ-агроном','Объяснить данные простыми словами','Задавайте вопросы о культурах, погоде, снимках и полевых наблюдениях.']};
+ const pages={home:['Обзор','Поле под контролем — без сложных карт','GeoZoning превращает спутниковые данные и полевые замеры в понятные зоны и следующий шаг.'],monitor:['Мониторинг','Моё хозяйство','Сравните поля, найдите изменения и запланируйте выезд.'],satellite:['Спутник','Спутниковая карта','Найдите место, выберите культуру и разберите поле по шагам — от свежести снимка до плана осмотра.'],map:['Анализ фото','Покрытие растительностью','Загрузите снимок, обведите поле и нажмите на участок, который хотите изучить.'],yield:['Аналитика поля','Аналитика поля','Сравните спутниковые снимки по месяцам и соберите годовой отчёт.'],field:['Моё поле','Паспорт поля','Паспорт поля, задачи, наблюдения, затраты, история и файлы без лишних разделов.'],assistant:['ИИ-агроном','Объяснить данные простыми словами','Задавайте вопросы о культурах, погоде, снимках и полевых наблюдениях.']};
  const sidebar=document.createElement('aside');sidebar.className='app-sidebar';sidebar.setAttribute('aria-label','Навигация приложения');
  sidebar.innerHTML=`<a class="side-brand" href="#home" aria-label="GeoZoning — обзор"><span class="side-mark"><img width="34" height="34" src="geozoning-mark.png" alt=""></span><span class="side-brand-copy">GeoZoning<small>ПОЛЕ · СПУТНИК · РЕШЕНИЕ</small></span></a><button class="side-collapse-toggle" type="button" aria-label="Свернуть меню" aria-expanded="true"><span aria-hidden="true">‹</span></button><div class="side-caption">РАБОЧЕЕ ПРОСТРАНСТВО</div><nav class="app-nav" aria-label="Разделы приложения">${Object.entries(pages).map(([key,p],i)=>`<a href="#${key}" data-page-link="${key}" data-label="${p[0]}">${icon(key)}<span>${p[0]}</span><small>0${i+1}</small></a>`).join('')}</nav><div class="side-note"><span class="privacy-dot"></span><strong>Данные под контролем</strong><p>Локальные снимки обрабатываются в браузере. Спутниковый раздел пока работает как демонстрация.</p></div><div class="side-edition">GEOZONING <span>08</span></div>`;
  document.body.prepend(sidebar);
@@ -27,7 +27,7 @@
   try{localStorage.setItem(sidebarStorageKey,next?'1':'0');}catch(_error){}
  });
  window.addEventListener('resize',()=>setSidebarCollapsed(savedSidebarState=(()=>{try{return localStorage.getItem(sidebarStorageKey)==='1';}catch(_error){return false;}})()));
- sidebar.querySelector('.side-edition span').textContent='08';
+ sidebar.querySelector('.side-edition span').textContent='09';
  const skip=document.createElement('a');skip.className='skip-link';skip.href='#pageHeading';skip.textContent='К содержимому';document.body.prepend(skip);
  document.querySelector('.topbar .brand').remove();
  const context=document.createElement('div');context.className='top-context';context.innerHTML='<span>Рабочее пространство</span><span class="top-divider">/</span><strong id="currentSection">Обзор</strong>';document.querySelector('.topbar').prepend(context);
@@ -50,7 +50,7 @@
  // Hide technical tuning until it is needed; preserve the same form nodes.
  const tuning=document.createElement('details');tuning.className='analysis-tuning';tuning.innerHTML='<summary>Настроить зоны и цвета <span>Обычно можно оставить как есть</span></summary>';
  const settings=document.querySelector('.settings-title');settings.before(tuning);let current=settings;while(current&&current!==$('analyzeButton')){const next=current.nextSibling;tuning.append(current);current=next;}
- document.querySelector('.method-note p').textContent='Карта показывает покрытие зеленью. Для расчёта урожайности откройте раздел «Урожайность» и добавьте замеры.';
+ document.querySelector('.method-note p').textContent='Карта показывает покрытие зеленью. Для расчёта урожайности откройте раздел «Аналитика поля → Полевые замеры» и добавьте замеры.';
  $('emptyState').querySelector('h2').textContent='Здесь появится карта вашего поля';$('emptyState').querySelector('p').textContent='Выберите снимок слева или начните с учебного примера. Затем нажмите на цветной участок, чтобы узнать подробности.';
  $('cornPanel').querySelector('h2').textContent='Оценка по вашим пробам';$('cornPanel').querySelector('.corn-head p').textContent='Проба — это замер на небольшом участке поля. По площади и количеству зерна приложение рассчитывает т/га.';
  const cornSettings=document.querySelector('.corn-settings'),methodBox=document.createElement('div');methodBox.className='corn-method';cornSettings.before(methodBox);methodBox.append($('cornMethod').closest('label'));
@@ -76,8 +76,8 @@
  move('cornReport','reportOverviewActions');$('cornReport').hidden=true; // Same full report as reportExport.
  move('adviceReport','reportScoutActions');for(const id of ['jsonExport','tiffExport'])move(id,'reportGeoActions');
  document.querySelector('.export-row').remove();
- const endMap=document.createElement('div');endMap.className='next-task';endMap.innerHTML='<div><strong>Карта готова. Что дальше?</strong><p>Добавьте замеры урожайности или откройте паспорт поля.</p></div><a href="#yield" class="button-link">К урожайности →</a><a href="#field" class="text-link">В «Моё поле» →</a>';$('results').append(endMap);
- document.querySelector('footer span').textContent='GeoZoning · Версия 8';
+ const endMap=document.createElement('div');endMap.className='next-task';endMap.innerHTML='<div><strong>Карта готова. Что дальше?</strong><p>Добавьте замеры урожайности или откройте паспорт поля.</p></div><a href="#yield" class="button-link">К полевым замерам →</a><a href="#field" class="text-link">В «Моё поле» →</a>';$('results').append(endMap);
+ document.querySelector('footer span').textContent='GeoZoning · Версия 9';
  let active='';
  const aliases={viewer:'map',cornPanel:'yield',advisor:'field',scout:'field',reports:'field',results:'map',cornForm:'yield',geo:'map'};
  function showPage(key,focus=true){
@@ -88,6 +88,7 @@
   heading.textContent=pages[key][1];pagehead.querySelector('p').textContent=pages[key][2];$('currentSection').textContent=pages[key][0];
   document.title=`${pages[key][0]} · GeoZoning`;
   document.body.dataset.page=key;
+  document.dispatchEvent(new CustomEvent('gz:page',{detail:key}));
   if(key==='map')requestAnimationFrame(render);
   if(key==='yield'&&state.result)cornMapPaint($('cornMap'));
   if(changed&&focus){window.scrollTo({top:0,behavior:'instant'});heading.focus({preventScroll:true});}
@@ -103,7 +104,7 @@
  $('homeDemo').onclick=()=>{navigate('satellite');requestAnimationFrame(()=>window.GeoZoningSatellite?.startTour());};
  $('reportSaveProject').onclick=()=>$('saveProject').click();
  const reportButtons=['pngExport','csvExport','reportExport','cornReport','cornMapDownload','cornCSV','adviceReport','reportSaveProject'];
- function refreshDashboard(){
+ function refreshDashboard(){queueMicrotask(()=>window.Farm?.refresh());
   const r=state.result,has=!!r,total=r?.regions.length||0,sampled=Object.keys(cornData.records).filter(id=>cornData.records[id].length).length,visited=Object.values(adviceData.records).filter(v=>v.visited).length;
   $('homeZones').textContent=has?String(total):'—';$('homeSamples').textContent=has?`${sampled} / ${total}`:'—';$('homeVisited').textContent=has?`${visited} / ${total}`:'—';
   $('homeStatus').textContent=state.busy?'Формируем карту…':has?`${projectMetadata().name||'Текущее поле'}${state.demo?' · Учебный пример':''}`:'Начните с загрузки снимка';
@@ -113,7 +114,7 @@
   for(const id of reportButtons)$(id).disabled=unavailable;
   for(const id of ['jsonExport','tiffExport'])$(id).disabled=unavailable||!getBounds();
   $('homeUpload').disabled=state.busy;$('homeDemo').disabled=state.busy;
-  $('reportState').textContent=state.busy?'Дождитесь завершения анализа.':!has?'Скачивания появятся после анализа снимка. Начните с раздела «Карта поля».':state.drawing?'Завершите выделение границы поля перед скачиванием.':state.demo?'Сейчас открыт учебный пример. Скачанные материалы будут помечены как демонстрационные.':'Результаты готовы к скачиванию. Проект хранится в этой вкладке до закрытия: сохраните файл.';
+  $('reportState').textContent=state.busy?'Дождитесь завершения анализа.':!has?'Скачивания появятся после анализа снимка. Начните с раздела «Анализ фото».':state.drawing?'Завершите выделение границы поля перед скачиванием.':state.demo?'Сейчас открыт учебный пример. Скачанные материалы будут помечены как демонстрационные.':'Результаты готовы к скачиванию. Проект хранится в этой вкладке до закрытия: сохраните файл.';
   $('reportGeoStatus').textContent=getBounds()?'Геопривязка задана вручную. Перед передачей карты проверьте координаты.':'Координаты пока не заданы. PNG, таблицы и общий отчёт доступны без них.';
  }
  const priorRefresh=refreshProjectBar;refreshProjectBar=function(){priorRefresh();refreshDashboard();};
@@ -121,7 +122,7 @@
  for(const event of ['field:analysis','field:source','field:invalidated','field:busy','field:boundary'])document.addEventListener(event,refreshDashboard);
  for(const id of ['west','east','south','north','geoConfirm','fieldName'])$(id).addEventListener('input',refreshDashboard);
  document.addEventListener('field:source',()=>{if(active==='home')navigate('map');});
- route(false);
+ window.GZgo=navigate;window.GZrefresh=refreshDashboard;route(false);
 })();
 
 

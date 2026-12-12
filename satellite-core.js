@@ -33,11 +33,13 @@
   for(let page=0;page<5&&url;page++){const r=await fetch(url,{signal});if(!r.ok)throw Error(`Каталог снимков временно недоступен (${r.status}). Повторите поиск позже.`);const data=await r.json();all.push(...(data.features||[]));const next=data.links?.find(l=>l.rel==='next');url=next?.href||null;if(url&&!url.startsWith(API+'/'))throw Error('Каталог вернул неподдерживаемую ссылку.');truncated=!!url;}
   const unique=new Set();return {truncated,items:all.filter(f=>{const key=f.id;if(unique.has(key)||!f.assets?.red||!f.assets?.nir||!f.assets?.scl||(f.properties['eo:cloud_cover']??101)>cloud)return false;unique.add(key);return true;}).sort((a,b)=>b.properties.datetime.localeCompare(a.properties.datetime))};
  }
- async function load(item,geometry,deps,signal,onProgress=()=>{}){
+ async function load(item,geometry,deps,signal,onProgress=()=>{},index=null){
   const {GeoTIFF,proj4}=deps,epsg=item.properties['proj:epsg']||Number(String(item.properties['proj:code']||'').replace('EPSG:','')),projection=crs(epsg),ring=validate(geometry).coordinates[0].map(p=>proj4('EPSG:4326',projection,p)),box=bounds(ring);
   const rasters={};let done=0;
   await Promise.all(['red','nir','scl'].map(async name=>{
-   const asset=item.assets[name],url=new URL(asset.href);if(url.protocol!=='https:'||!url.hostname.endsWith('.amazonaws.com'))throw Error('Неподдерживаемое хранилище снимка.');
+   const key=!index||name==='scl'?name:name==='nir'?index.a:index.b;
+   const asset=item.assets[key];if(!asset?.href)throw Error('Канал недоступен');
+   const url=new URL(asset.href);if(url.protocol!=='https:'||!url.hostname.endsWith('.amazonaws.com'))throw Error('Неподдерживаемое хранилище снимка.');
    const tiff=await GeoTIFF.fromUrl(url.href,{allowFullFile:false,blockSize:65536,cacheSize:40},signal);
    const image=await tiff.getImage(),origin=image.getOrigin(),resolution=image.getResolution(),step=resolution[0];
    if(!(step>0)||Math.abs(resolution[1]+step)>.001)throw Error('Неподдерживаемая сетка снимка.');
@@ -50,14 +52,17 @@
    onProgress(`Загружено каналов: ${++done} из 3`);
   }));
   signal?.throwIfAborted();const r=rasters.red,n=rasters.nir,s=rasters.scl;
-  if(r.width!==n.width||r.height!==n.height||r.origin.some((v,i)=>v!==n.origin[i])||r.step!==10||n.step!==10)throw Error('Сетки красного и инфракрасного каналов не совпадают.');
+  if(r.width!==n.width||r.height!==n.height||r.origin.some((v,i)=>v!==n.origin[i])||r.step!==(index&&index.kind!=="SAVI"?20:10)||n.step!==r.step)throw Error('Сетки красного и инфракрасного каналов не совпадают.');
   const values=new Float32Array(r.data.length).fill(NaN),mask=new Uint8Array(values.length);let rejected=0;
   for(let i=0;i<values.length;i++){
    const x=r.origin[0]+(i%r.width+.5)*r.step,y=r.origin[1]-(Math.floor(i/r.width)+.5)*r.step;if(!inside([x,y],ring))continue;mask[i]=1;
    const sx=Math.floor((x-s.origin[0])/s.step),sy=Math.floor((s.origin[1]-y)/s.step),c=s.data[sy*s.width+sx];
    // Use the quality class of the sampled pixel without masking its neighbours.
    const clear=c===4||c===5;
-   if(clear)values[i]=ndvi(r.data[i],n.data[i],r.meta,n.meta);if(!Number.isFinite(values[i]))rejected++;
+   if(clear){
+     const reflect=(band)=>band.data[i]===(band.meta.nodata??0)?NaN:band.data[i]*(band.meta.scale??.0001)+(band.meta.offset??0);
+     values[i]=index?FarmCore.index(index.kind,reflect(n),reflect(r)):ndvi(r.data[i],n.data[i],r.meta,n.meta);
+   }if(!Number.isFinite(values[i]))rejected++;
   }
   const expected=Math.abs(ring.reduce((sum,p,i)=>i?sum+ring[i-1][0]*p[1]-p[0]*ring[i-1][1]:sum,0))/2/(r.step*r.step);
   const stats=summarize(values,mask);stats.expected=expected;stats.inTileCoverage=expected?Math.min(1,stats.total/expected):0;
@@ -91,7 +96,7 @@
   const long=n=>{const b=new Uint8Array(4);new DataView(b.buffer).setUint32(0,n,true);return b;};
   const doubles=arr=>{const b=new Uint8Array(arr.length*8),d=new DataView(b.buffer);arr.forEach((v,i)=>d.setFloat64(i*8,v,true));return b;};
   const ascii=s=>new TextEncoder().encode(s+'\0');
-  const tags=[[256,4,1,long(width)],[257,4,1,long(height)],[258,3,1,short([32])],[259,3,1,short([1])],[262,3,1,short([1])],[270,2,0,ascii(`NDVI; ${result.item?.id||'GeoZoning'}; GeoZoning source scene; cloud and shadow pixels excluded`)],[273,4,1,long(0)],[277,3,1,short([1])],[278,4,1,long(height)],[279,4,1,long(width*height*4)],[339,3,1,short([3])],[33550,12,3,doubles([step,step,0])],[33922,12,6,doubles([0,0,0,...origin,0])],[34735,3,20,short([1,1,0,4,1024,0,1,1,1025,0,1,1,3072,0,1,epsg,3076,0,1,9001])],[42113,2,6,ascii('-9999')]];
+  const tags=[[256,4,1,long(width)],[257,4,1,long(height)],[258,3,1,short([32])],[259,3,1,short([1])],[262,3,1,short([1])],[270,2,0,ascii(`${result.kind||"NDVI"}; ${result.item?.id||'GeoZoning'}; GeoZoning source scene; cloud and shadow pixels excluded`)],[273,4,1,long(0)],[277,3,1,short([1])],[278,4,1,long(height)],[279,4,1,long(width*height*4)],[339,3,1,short([3])],[33550,12,3,doubles([step,step,0])],[33922,12,6,doubles([0,0,0,...origin,0])],[34735,3,20,short([1,1,0,4,1024,0,1,1,1025,0,1,1,3072,0,1,epsg,3076,0,1,9001])],[42113,2,6,ascii('-9999')]];
   let offset=8+2+tags.length*12+4;offset=Math.ceil(offset/8)*8;
   for(const tag of tags){if(tag[1]===2)tag[2]=tag[3].length;if(tag[3].length>4){tag[4]=offset;offset+=Math.ceil(tag[3].length/8)*8;}}
   const pixelOffset=offset,buffer=new ArrayBuffer(pixelOffset+values.length*4),view=new DataView(buffer),bytes=new Uint8Array(buffer);bytes.set([73,73,42,0]);view.setUint32(4,8,true);view.setUint16(8,tags.length,true);
@@ -99,6 +104,6 @@
   for(let i=0;i<values.length;i++)view.setFloat32(pixelOffset+i*4,Number.isFinite(values[i])?values[i]:-9999,true);
   return buffer;
  }
- return {API,COLLECTION,inside,bounds,area,validate,crs,ndvi,classify,colors,summarize,sample,compare,search,load,loadVisual,geotiff};
+ return {API,COLLECTION,inside,bounds,area,validate,crs,ndvi,classify,colors,summarize,sample,compare,search,load,loadIndex:load,loadVisual,geotiff};
 });
 

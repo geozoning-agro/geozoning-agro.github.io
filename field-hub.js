@@ -4,7 +4,7 @@
  const empty=()=>({journal:[],costs:[],area:''});
  const load=()=>{try{const value=JSON.parse(localStorage.getItem(storageKey));return value&&Array.isArray(value.journal)&&Array.isArray(value.costs)?{...empty(),...value}:empty();}catch(_error){return empty();}};
  let data=load();
- const save=()=>{try{localStorage.setItem(storageKey,JSON.stringify(data));}catch(_error){}}
+ const save=()=>{window.Farm?.persist();window.GZsat?.risks();window.Farm?.refresh()};
  const today=()=>new Date().toISOString().slice(0,10);
  const money=value=>new Intl.NumberFormat('ru-RU',{style:'currency',currency:'RUB',maximumFractionDigits:0}).format(value||0);
  const dateLabel=value=>{if(!value)return 'Без даты';const date=new Date(value+'T12:00:00');return Number.isNaN(date.getTime())?value:date.toLocaleDateString('ru-RU',{day:'numeric',month:'short',year:'numeric'});};
@@ -27,20 +27,20 @@
   data.area=$('fieldArea').value;data.costs.unshift({id:Date.now(),type:$('fieldCostType').value,date:$('fieldCostDate').value,amount,note:$('fieldCostNote').value.trim()});save();event.currentTarget.reset();$('fieldCostDate').value=today();$('fieldArea').value=data.area;render();
  });
  $('fieldArea').addEventListener('change',()=>{data.area=$('fieldArea').value;save();render();});
- function remove(kind,id){data[kind]=data[kind].filter(item=>item.id!==id);save();render();}
+ function remove(kind,id){if(!confirm("Удалить выбранную запись из этого поля?"))return;data[kind]=data[kind].filter(item=>item.id!==id);save();render();}
  function renderJournal(){
   const list=$('fieldJournalList');list.replaceChildren();$('fieldJournalCount').textContent=`${data.journal.length} ${data.journal.length===1?'запись':'записей'}`;
   if(!data.journal.length){const blank=el('div','field-list-empty');blank.append(el('strong','', 'Журнал пока пуст'),el('p','', 'Добавьте осмотр, посев, обработку или другое событие по полю.'));list.append(blank);return;}
-  data.journal.slice(0,12).forEach(item=>{const row=el('article','field-journal-row');const date=el('time','',dateLabel(item.date));const body=el('div');body.append(el('strong','',item.type),el('p','',item.note));const del=el('button','field-delete','Удалить');del.type='button';del.setAttribute('aria-label',`Удалить запись ${item.type}`);del.addEventListener('click',()=>remove('journal',item.id));row.append(date,body,del);list.append(row);});
+  data.journal.forEach(item=>{const row=el('article','field-journal-row');const date=el('time','',dateLabel(item.date));const body=el('div');body.append(el('strong','',item.type),el('p','',item.note));const del=el('button','field-delete','Удалить');del.type='button';del.setAttribute('aria-label',`Удалить запись ${item.type}`);del.addEventListener('click',()=>remove('journal',item.id));row.append(date,body,del);list.append(row);});
  }
  function renderCosts(){
   const total=data.costs.reduce((sum,item)=>sum+item.amount,0),area=Number(data.area);$('fieldCostTotal').textContent=money(total);$('fieldCostState').textContent=money(total);$('fieldCostPerHa').textContent=area>0?`${money(total/area)} / га`:'Укажите площадь';$('fieldCostHint').textContent=area>0?`${money(total/area)} на гектар`:'Добавьте площадь для расчёта на гектар';
   const grouped={};data.costs.forEach(item=>grouped[item.type]=(grouped[item.type]||0)+item.amount);const breakdown=$('fieldCostBreakdown');breakdown.replaceChildren();Object.entries(grouped).sort((a,b)=>b[1]-a[1]).forEach(([name,value])=>{const row=el('div');row.append(el('span','',name),el('strong','',money(value)));breakdown.append(row);});
   const list=$('fieldCostList');list.replaceChildren();if(!data.costs.length){const blank=el('div','field-list-empty');blank.append(el('strong','', 'Расходов пока нет'),el('p','', 'Добавьте семена, удобрения, топливо или другие затраты.'));list.append(blank);return;}
-  data.costs.slice(0,12).forEach(item=>{const row=el('article','field-cost-row');const body=el('div');body.append(el('strong','',item.type),el('small','',`${dateLabel(item.date)}${item.note?' · '+item.note:''}`));const amount=el('b','',money(item.amount));const del=el('button','field-delete','Удалить');del.type='button';del.addEventListener('click',()=>remove('costs',item.id));row.append(body,amount,del);list.append(row);});
+  data.costs.forEach(item=>{const row=el('article','field-cost-row');const body=el('div');body.append(el('strong','',item.type),el('small','',`${dateLabel(item.date)}${item.note?' · '+item.note:''}`));const amount=el('b','',money(item.amount));const del=el('button','field-delete','Удалить');del.type='button';del.addEventListener('click',()=>remove('costs',item.id));row.append(body,amount,del);list.append(row);});
  }
- function renderSummary(){
-  const result=globalThis.state?.result,total=result?.regions?.length||0,sampled=globalThis.cornData?Object.keys(cornData.records).filter(id=>cornData.records[id].length).length:0,meta=typeof projectMetadata==='function'?projectMetadata():{};
+ function renderSummary(){if(window.Farm){window.Farm.summary();return;}
+  const result=state.result,total=result?.regions?.length||0,sampled=cornData?Object.keys(cornData.records).filter(id=>cornData.records[id].length).length:0,meta=typeof projectMetadata==='function'?projectMetadata():{};
   $('fieldNextAction').onclick=null;
   $('fieldHubTitle').textContent=meta.name||'Текущее поле';$('fieldPassportName').textContent=meta.name||'Не указано';$('fieldPassportCrop').textContent=meta.crop||'Не указана';$('fieldPassportDate').textContent=meta.date?dateLabel(meta.date):'Не указана';$('fieldPassportEntries').textContent=String(data.journal.length+data.costs.length);
   $('fieldMapState').textContent=result?`${total} зон`:'Нет данных';$('fieldMapHint').textContent=result?'Карта готова для проверки на месте':'Добавьте поле со спутника или снимок';$('fieldSampleState').textContent=result?`${sampled} / ${total}`:'—';$('fieldDoneState').textContent=String(data.journal.length);
@@ -51,7 +51,7 @@
  }
  function render(){renderJournal();renderCosts();renderSummary();}
  for(const name of ['field:analysis','field:source','field:invalidated','field:boundary'])document.addEventListener(name,renderSummary);
- for(const id of ['fieldName','crop','captureDate'])document.getElementById(id)?.addEventListener('input',renderSummary);
- window.GeoZoningFieldHub={open:setTab,refresh:render};render();
+ for(const id of ['fieldName','cropName','surveyDate'])document.getElementById(id)?.addEventListener('input',renderSummary);
+ window.GeoZoningFieldHub={open:setTab,refresh:render,initial:()=>data,use(field){data=field;$('fieldArea').value=data.area||'';render();}};render();
 })();
 

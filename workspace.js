@@ -3,7 +3,7 @@ let restoringProject=false,projectDirty=false,lastSurvey=-1;
 const metadataIds=['fieldName','cropName','surveyDate','fieldNotes'];
 function projectMetadata(){return {name:$('fieldName').value.trim(),crop:$('cropName').value.trim(),date:$('surveyDate').value,notes:$('fieldNotes').value.trim()};}
 function refreshProjectBar(){const meta=projectMetadata();$('projectTitle').textContent=meta.name||'Новое исследование';$('projectStatus').textContent=state.busy?'Обрабатываем снимок…':state.source?(projectDirty?'Есть изменения · сохраните проект':'Проект открыт'):'Снимок → зоны → отчёт';$('saveProject').disabled=!state.result||state.busy||state.drawing;$('openProject').disabled=state.busy;$('focusMap').disabled=!state.source;}
-function markDirty(){projectDirty=true;refreshProjectBar();}
+function markDirty(){projectDirty=true;refreshProjectBar();window.Farm?.dirty()}
 function packProject(){
  if(!state.result||state.busy||state.drawing)throw new Error('Дождитесь анализа и завершите выделение границы.');
  const p={format:'pole-project',version:3,sourceName:state.name,synthetic:state.demo,image:{width:sourceCanvas.width,height:sourceCanvas.height,data:sourceCanvas.toDataURL('image/png')},settings:{columns:Number($('resolution').value),greenThreshold:Number($('threshold').value)/100,lowPercent:Number($('lowBreak').value),highPercent:Number($('highBreak').value)},polygon:state.polygon,bounds:getBounds(),metadata:projectMetadata(),advisory:getAdviceProject(),corn:getCornProject()};
