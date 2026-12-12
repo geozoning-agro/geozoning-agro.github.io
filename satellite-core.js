@@ -55,8 +55,8 @@
   for(let i=0;i<values.length;i++){
    const x=r.origin[0]+(i%r.width+.5)*r.step,y=r.origin[1]-(Math.floor(i/r.width)+.5)*r.step;if(!inside([x,y],ring))continue;mask[i]=1;
    const sx=Math.floor((x-s.origin[0])/s.step),sy=Math.floor((s.origin[1]-y)/s.step),c=s.data[sy*s.width+sx];
-   // Conservative: only vegetation and bare ground. Clouds/shadows have a one-SCL-pixel buffer.
-   let clear=(c===4||c===5);for(let yy=Math.max(0,sy-1);yy<=Math.min(s.height-1,sy+1)&&clear;yy++)for(let xx=Math.max(0,sx-1);xx<=Math.min(s.width-1,sx+1);xx++)if([3,8,9,10,11].includes(s.data[yy*s.width+xx])){clear=false;break;}
+   // Use the quality class of the sampled pixel without masking its neighbours.
+   const clear=c===4||c===5;
    if(clear)values[i]=ndvi(r.data[i],n.data[i],r.meta,n.meta);if(!Number.isFinite(values[i]))rejected++;
   }
   const expected=Math.abs(ring.reduce((sum,p,i)=>i?sum+ring[i-1][0]*p[1]-p[0]*ring[i-1][1]:sum,0))/2/(r.step*r.step);
