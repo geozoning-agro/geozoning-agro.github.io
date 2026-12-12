@@ -454,7 +454,23 @@
  $('storyScout').onclick=()=>{if(!current?.stats.valid)return status('Сначала загрузите снимок с пригодными данными.',true);makePoints();const indices=Array.from(current.values.keys()).filter(i=>Number.isFinite(current.values[i])).sort((a,b)=>current.values[a]-current.values[b]);for(const fraction of [.5,.9]){const i=indices[Math.floor((indices.length-1)*fraction)],xy=[current.origin[0]+(i%current.width+.5)*current.step,current.origin[1]-(Math.floor(i/current.width)+.5)*current.step],ll=proj4(C.crs(current.epsg),'EPSG:4326',xy);if(scouting.some(p=>Math.hypot(p.xy[0]-xy[0],p.xy[1]-xy[1])<30))continue;scouting.push({xy,ll,ndvi:current.values[i]});pointLayers.push(L.circleMarker([ll[1],ll[0]],{radius:9,color:'#fff',fillColor:'#56894a',fillOpacity:1}).bindTooltip('Контрольная точка '+scouting.length,{permanent:true}).addTo(map));}const visits=$('storyVisits');visits.replaceChildren();scouting.forEach((p,i)=>{const a=document.createElement('a');a.textContent=(i+1)+'. '+(i<3?'Проверить':'Сравнить')+' · NDVI '+fmt(p.ndvi,2);a.href='https://yandex.ru/maps/?pt='+p.ll.join(',')+'&z=17&l=map';a.target='_blank';a.rel='noopener';visits.append(a);});const note=document.createElement('p');note.textContent='Порядок осмотра, не автомобильный маршрут. Ссылки открывают точки на карте; доступность проверьте на месте. Координаты можно скачать кнопкой CSV.';visits.append(note);};
  const discuss=document.createElement('a');
  discuss.href='#assistant';discuss.className='button-link';discuss.textContent='Обсудить снимок с ИИ-агрономом →';
- discuss.onclick=()=>requestAnimationFrame(()=>document.querySelector('[data-ai-kind="satellite"]')?.click());
+ function prepareMapQuestion(event){
+   if(!current)return;
+   if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});
+   const input=$('aiQuestion');
+   if(input)input.value='Объясни карту поля за '+date(current.item.properties.datetime)+'. Что видно по NDVI и что стоит проверить на месте?';
+   requestAnimationFrame(()=>input?.focus());
+ }
+ discuss.onclick=prepareMapQuestion;
+ const discussMap=document.createElement('a');
+ discussMap.href='#assistant';
+ discussMap.className='button-link';
+ discussMap.textContent='Обсудить карту с ИИ';
+ discussMap.hidden=true;
+ discussMap.onclick=prepareMapQuestion;
+ mapDetails.after(discussMap);
+ const discussVisibility=new MutationObserver(()=>{discussMap.hidden=$('satResults').hidden;});
+ discussVisibility.observe($('satResults'),{attributes:true,attributeFilter:['hidden']});
  $('satResults').append(discuss);
  refreshMonths();
  const originalResultView=resultView;resultView=function(){originalResultView();updateStory();renderRisks();};
