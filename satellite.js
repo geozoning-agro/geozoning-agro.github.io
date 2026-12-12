@@ -31,7 +31,8 @@
  function syncBoundaryActions(){const canUndo=drawing?points.length>0:boundaryHistory.length>0,canClear=drawing?points.length>0:!!geometry;$('satUndoField').disabled=$('satMapUndo').disabled=!canUndo;$('satClear').disabled=$('satMapClear').disabled=!canClear;$('satMapFinish').hidden=!drawing;$('satMapFinish').disabled=points.length<3;$('satMapDraw').hidden=drawing;$('satMapEdit').hidden=drawing;$('satMapEdit').disabled=!geometry||drawing;$('satMapEdit').textContent=editingBoundary?'Готово с контуром':'Править контур';$('satMapEdit').setAttribute('aria-pressed',String(editingBoundary));$('satDrawTip').hidden=!drawing;}
  function setField(g,name,auto=true,remember=true){
    const previous=snapshotBoundary(),next=C.validate(g);
-   if(window.Farm?.canReplace(next)===false){
+   if(name!=null)name=String(name).slice(0,100);
+   if(window.Farm?.canReplace(next,name)===false){
      status('Сначала сохраните фото и замеры текущего поля.',true);return false;
    }
    stopActive();geometry=next;editingBoundary=false;clearEditHandles();
@@ -570,7 +571,7 @@
    const add=(level,category,title,text,source,action,label)=>signals.push({level,category,title,text,source,action,label});
    const shot=current?summaryOf(current,delta):null,now=new Date().toLocaleDateString('ru-RU'),phase=f?.stage;
    const growing=['early','growing','flowering','filling'].includes(phase);
-   const recent=shot&&FarmCore.age(shot.date)<=30&&!f?.demo;
+   const recent=shot&&FarmCore.age(shot.date)<=30;
    if(!geometry)add('info','Начало','Выберите поле','Обведите границу или загрузите GeoJSON.','Граница поля','field','Открыть карту');
    else{
      if(!shot)add('info','Данные','Нужен снимок','Подберите наблюдение для этой границы.','Архив спутника','settings','Выбрать дату');

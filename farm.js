@@ -6,7 +6,7 @@
  const q=s=>document.querySelector(s),key=practice?'gz-demo-v9':'gz-farm-v9',today=()=>{
    const now=new Date();return new Date(now.getTime()-now.getTimezoneOffset()*60000).toISOString().slice(0,10)
  };
- if(practice)q('.pagehead').insertAdjacentHTML('afterend','<div class="farm-practice">Учебный режим · поля и журнал доступны только в этой вкладке. Фото хранятся до перезагрузки. <a href="?v=902#home">Вернуться в хозяйство</a></div>');
+ if(practice)q('.pagehead').insertAdjacentHTML('afterend','<div class="farm-practice">Учебный режим · поля и журнал доступны только в этой вкладке. Фото хранятся до перезагрузки. <a href="?v=903#home">Вернуться в хозяйство</a></div>');
  const temporaryPhotos=new Map(); // Учебные фотографии не попадают в основное хранилище.
  const fmt=(n,d=1)=>Number.isFinite(n)?n.toLocaleString('ru-RU',{maximumFractionDigits:d}):'—';
  const money=n=>Number.isFinite(n)?fmt(n,0)+' ₽':'—',day=s=>s?new Date(s+'T12:00:00').toLocaleDateString('ru-RU'):'—';
@@ -77,7 +77,7 @@
    $('fieldMapState').textContent=total?total+' зон':s&&s.mean!=null?'NDVI '+fmt(s.mean,2):f.geometry?'Контур готов':'Нет данных';
    $('fieldMapHint').textContent=[f.area?f.area+' га':'',s?s.source+' · '+day(s.date):'',total?state.demo?'Учебное фото':'Анализ фото':''].filter(Boolean).join(' · ')||'Добавьте границу или снимок';
    $('fieldSampleState').textContent=total?n+' / '+total:'—';$('fieldDoneState').textContent=f.journal.length;
-   const task=f.tasks.find(t=>!t.done);
+   const task=f.tasks.filter(t=>!t.done).sort((a,b)=>a.date.localeCompare(b.date))[0];
    const next=task?['Запланирован выезд',task.title+' · '+day(task.date),'work','Открыть задачи']:
      s&&core.age(s.date)>30?['Выберите свежий снимок','Наблюдение от '+day(s.date)+' подходит для исторического сравнения.','satellite','К снимкам']:
      total&&!n?['Добавьте полевые замеры','Оцените урожайность участков по фактическим пробам.','yield','Ввести замеры']:
@@ -107,7 +107,7 @@
    <button data-start="map"><b>Обвести на карте</b><span>Найдите хозяйство и укажите границу</span></button>
    <button data-start="file"><b>Импорт GeoJSON</b><span>Готовый контур в координатах WGS84</span></button>
    <button data-start="photo"><b>Загрузить фотографию</b><span>JPG, PNG или WebP до 30 МБ</span></button>
-   <button data-start="demo"><b>Открыть пример</b><span>Ставропольский край · июль 2025</span></button></div>${practice?'':'<p><a href="?v=902&amp;demo=1#home" target="_blank" rel="noopener">Попробовать в отдельной учебной вкладке ↗</a></p>'}`);
+   <button data-start="demo"><b>Открыть пример</b><span>Ставропольский край · июль 2025</span></button></div>${practice?'':'<p><a href="?v=903&amp;demo=1#home" target="_blank" rel="noopener">Попробовать в отдельной учебной вкладке ↗</a></p>'}`);
    dialog.querySelectorAll('[data-start]').forEach(b=>b.onclick=async()=>{
      const kind=b.dataset.start;dialog.close();
      if(!await change(fresh(),kind==='photo'?'map':'satellite'))return;
@@ -239,7 +239,7 @@
      if(id==='satLibrary'&&!f.geometry)select.prepend(new Option('Выберите поле…','',true,true));
    }
    $('farmKeep').disabled=state.busy||switching;
-   $('farmContext').textContent=[f.area?f.area+' га':'',f.crop,s?day(s.date):'',f.demo?'Архивный пример':''].filter(Boolean).join(' · ')||'Добавьте контур или фото';
+   $('farmContext').textContent=[f.area?fmt(+f.area,2)+' га':'',f.crop,s?day(s.date):'',f.demo?'Демо-поле':''].filter(Boolean).join(' · ')||'Добавьте контур или фото';
    $('farmSaved').textContent=practice?'Учебный режим':known()?'В этом браузере'+(f.photo?' · фото сохранено':''):'Черновик';
    $('farmScene').innerHTML=s?`<div class="farm-row farm-observation"><b>NDVI ${fmt(s.mean,2)}</b><span>${esc(s.source)} · ${day(s.date)} · видно ${fmt(s.coverage*100)}%</span><button data-sat-view="details">Данные снимка →</button></div>`:'';
    $('homeStatus').textContent=state.busy?'Анализ…':[f.name,f.crop,state.demo?'Учебное фото':''].filter(Boolean).join(' · ')||'Начните с карты или снимка';
@@ -297,10 +297,11 @@
    const same=x=>JSON.stringify(x.geometry)===JSON.stringify(g);
    let next=same(active)?active:fields.find(same);
    if(!next){
-     next=active.geometry?fresh():active;
+     next=active.geometry||name?.startsWith('Архивный пример')&&(known()||state.source)?fresh():active;
      next.name=name||next.name||'Поле '+(fields.length+1);
      next.geometry=g;next.area=area(g);next.demo=!!name?.startsWith('Архивный пример');
    }
+   if(next.demo&&next.name?.startsWith('Архивный пример'))next.name='Ставрополье · демо';
    if(next!==active&&state.source){
      switching=true;removePhoto();switching=false
    }
@@ -411,10 +412,10 @@
    }catch{toast('Проверьте файл копии хозяйства. Импорт не выполнен.')}
  };
  q('.overview-metrics').insertAdjacentHTML('afterbegin','<a href="#satellite"><span>Средний NDVI</span><strong id="homeSat">—</strong><small id="homeSatNote"></small></a>');
- function canReplace(g){
+ function canReplace(g,name){
    if(switching||!state.source)return true;
    const same=x=>JSON.stringify(x.geometry)===JSON.stringify(g);
-   if(same(active)||!active.geometry&&!fields.some(same))return true;
+   if(same(active)||!active.geometry&&!fields.some(same)&&!name?.startsWith('Архивный пример'))return true;
    if(state.busy||state.drawing||!state.result||!active.photo||projectDirty){
      toast('Перед сменой границы завершите анализ и нажмите «Сохранить поле».');
      return false;

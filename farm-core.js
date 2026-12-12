@@ -47,7 +47,7 @@ const FarmCore=(()=>{
    const s=f.shot;
    if(!f.geometry)return [0,'Нет контура'];
    if(!s||s.mean==null)return [1,'Нужен снимок'];
-   if(age(s.date,now)>30||f.demo)return [1,'Архив'];
+   if(age(s.date,now)>30)return [1,'Архив'];
    if(s.coverage<.8)return [1,'Мало данных'];
    if(f.stage==='mature')return [0,'Созревание'];
    if(f.stage==='bare')return [0,'Вне вегетации'];
