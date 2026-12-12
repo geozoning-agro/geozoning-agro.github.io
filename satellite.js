@@ -621,40 +621,123 @@
    $('riskLead').textContent=geometry?`Требуют внимания — ${n}. Задачи и справочные записи показаны отдельно.`:'Выберите поле для оценки.';
  }
 
- const spectralInfo={
-   NDMI:['nir08','swir16','Влага в растительности · B8A и B11 · 20 м. Не измеряет влажность почвы.'],
-   NDRE:['nir08','rededge1','Красный край · B8A и B05 · 20 м. Зависит от фазы и густоты посева.'],
-   SAVI:['nir','red','Поправка на фон почвы · B08 и B04 · 10 м · L = 0,5.']
- };
+ const indexNames={NDMI:'Влага в растительности',NDRE:'Красный край',SAVI:'Поправка на фон почвы'};
+ const spectralInfo={};
+ function describeIndex(item,kind){
+   const p=C.bandPlan(item,kind);if(!p)return '';
+   return `${indexNames[kind]} · ${p.bands} · ${p.step} м${kind==='SAVI'?' · L = 0,5':''}.`;
+ }
  let spectral=null,bandJob=null;
  const bandBox=document.createElement('div');bandBox.className='farm-bands';bandBox.hidden=true;
- bandBox.innerHTML='<strong>Индексы Sentinel-2</strong>'+Object.keys(spectralInfo).map(k=>`<button type="button" aria-pressed="false" data-index="${k}">${k}</button>`).join('')+'<button id="bandExport" hidden>GeoTIFF ↓</button><small id="bandNote" role="status"></small>';
+ bandBox.innerHTML='<strong id="bandSource">Индексы</strong>'+Object.keys(indexNames).map(k=>`<button type="button" aria-pressed="false" data-index="${k}" aria-describedby="bandNote">${k}</button>`).join('')+'<button id="bandExport" hidden>GeoTIFF ↓</button><small id="bandNote" role="status" aria-live="polite"></small><button type="button" id="bandUse" class="primary" hidden></button><button type="button" id="bandCancel" hidden>Отмена</button>';
  $('satLayers').parentElement.after(bandBox);
  const bandCache=new WeakMap();
+ const noteBand=text=>{$('bandNote').textContent=text};
+ function cancelBand(){
+   bandJob?.abort();bandJob=null;
+   $('bandUse').hidden=$('bandCancel').hidden=true;$('bandUse').onclick=null;
+   bandBox.removeAttribute('aria-busy');
+ }
+ function bandIntro(){
+   if(!current)return '';
+   if(!C.bandPlan(current.item,'NDRE'))return 'NDRE требует канала красного края. Нажмите NDRE для поиска ближайшего снимка Sentinel-2 или HLS S30.';
+   return 'Выберите индекс для этой даты.';
+ }
  function resetBands(){
-   bandJob?.abort();bandJob=null;spectral=null;bandBox.hidden=!current;
-   const sentinel=current&&(current.item._geoSource||'sentinel')==='sentinel';
-   bandBox.querySelectorAll('[data-index]').forEach(b=>{b.disabled=!sentinel;b.setAttribute('aria-pressed','false')});
-   $('bandNote').textContent=sentinel?'Выберите индекс для загрузки каналов этой даты.':'Для дополнительных индексов выберите снимок Sentinel-2.';
-   $('bandExport').hidden=true;
+   cancelBand();spectral=null;bandBox.hidden=!current;
+   $('bandExport').hidden=true;if(!current)return;
+   $('bandSource').textContent=C.label(current.item)+' · '+date(sceneDate(current.item));
+   bandBox.querySelectorAll('[data-index]').forEach(b=>{
+     const k=b.dataset.index,desc=describeIndex(current.item,k);
+     b.disabled=false;b.setAttribute('aria-pressed','false');
+     b.title=desc||'Найти другой снимок с нужными каналами';
+   });
+   noteBand(bandIntro());
+ }
+ function bandSummary(result){
+   const extra=result.kind==='NDMI'?' Влажность почвы не измеряется.':'';
+   return `${describeIndex(result.item,result.kind)} Среднее ${fmt(result.stats.mean,3)} · видно ${fmt(result.stats.fieldCoverage*100)}% поля.${extra}`;
+ }
+ $('bandCancel').onclick=()=>{cancelBand();noteBand(spectral?bandSummary(spectral):bandIntro());$('bandExport').hidden=!spectral};
+ function showIndex(target,result,kind){
+   cancelBand();
+   const cache=bandCache.get(target)||{};cache[kind]=result;bandCache.set(target,cache);
+   result.kind=kind;spectralInfo[kind]=[null,null,describeIndex(result.item,kind)];
+   spectral=result;mode='spectral';hoverTooltip?.remove();paint();
+   bandBox.querySelectorAll('[data-index]').forEach(x=>x.setAttribute('aria-pressed',String(x.dataset.index===kind)));
+   $('bandExport').hidden=false;noteBand(bandSummary(result));
+ }
+ // Only move the map to a different acquisition after the user accepts its date.
+ async function otherScene(kind,target,field,signal,job){
+   const day=86400000,base=Date.parse(sceneDate(target.item)),iso=t=>new Date(t).toISOString().slice(0,10);
+   const start=iso(base-30*day),end=iso(Math.min(base+30*day,Date.now()));
+   const eligible=i=>!!C.bandPlan(i,kind)&&i.id!==target.item.id;
+   const missing=kind==='NDRE'?'У снимка нет канала красного края.':'У снимка нет нужных каналов.';
+   noteBand(missing+' Ищем ближайшую дату в пределах 30 дней…');
+   const found=await Promise.allSettled(['sentinel','nasa'].map(source=>C.search(field,start,end,100,signal,source)));
+   signal.throwIfAborted();
+   const distance=i=>Math.abs(Date.parse(sceneDate(i))-base);
+   const candidates=[...new Map([...items,...found.flatMap(r=>r.status==='fulfilled'?r.value.items:[])].filter(i=>eligible(i)&&distance(i)<=30*day).map(i=>[i.id,i])).values()];
+   candidates.sort((a,b)=>distance(a)-distance(b)||C.resolution(a)-C.resolution(b)||(a.properties['eo:cloud_cover']??100)-(b.properties['eo:cloud_cover']??100));
+   let partial=found.some(r=>r.status==='rejected'||r.value.truncated);
+   for(const item of candidates){
+     signal.throwIfAborted();
+     if(current!==target||field!==geometry||job!==bandJob)return;
+     if((measuredCoverage.get(item)??1)<.5)continue;
+     const when=date(sceneDate(item)),label=C.label(item);
+     noteBand(missing+' Проверяем '+label+' · '+when+'…');
+     let result,scene;
+     try{
+       const limit=AbortSignal.any([signal,AbortSignal.timeout(25000)]);
+       result=await C.loadIndex(item,field,{GeoTIFF,proj4},limit,()=>{},{kind});
+       if(!result.stats.valid||result.stats.fieldCoverage<.5)continue;
+       scene=await C.load(item,field,{GeoTIFF,proj4},limit);
+       measuredCoverage.set(item,scene.stats.fieldCoverage);
+       if(!scene.stats.valid||scene.stats.fieldCoverage<.5)continue;
+     }catch(err){signal.throwIfAborted();partial=true;continue}
+     signal.throwIfAborted();
+     if(current!==target||field!==geometry||job!==bandJob)return;
+     bandBox.removeAttribute('aria-busy');
+     noteBand(`${missing} ${label} · ${when} · видно ${fmt(result.stats.fieldCoverage*100)}% поля. При открытии карта переключится на этот снимок.`);
+     const use=$('bandUse');use.hidden=false;use.textContent='Открыть '+kind+' · '+when;
+     use.onclick=()=>{
+       if(job!==bandJob||current!==target||field!==geometry)return;
+       if(controller){noteBand('Дождитесь окончания загрузки снимка.');return}
+       if(!items.some(x=>x.id===item.id))items=[item,...items].sort((a,b)=>b.properties.datetime.localeCompare(a.properties.datetime));
+       if($('satSource').value!==item._geoSource)$('satMapSource').value=$('satSource').value='auto';
+       if($('satFrom').value>sceneDate(item))$('satFrom').value=sceneDate(item);
+       if($('satTo').value<sceneDate(item))$('satTo').value=sceneDate(item);
+       if(Number($('satCloud').value)<item.properties['eo:cloud_cover'])$('satCloud').value='100';
+       current=scene;previous=delta=null;mode='relative';clearPoints();resultView();showIndex(scene,result,kind);
+       status('Открыт '+kind+' · '+label+' · '+when+' · '+fmt(result.stats.fieldCoverage*100)+'% поля.');
+     };
+     return;
+   }
+   throw Error(partial?'Часть источников недоступна. Повторите поиск или выберите снимок вручную.':'В пределах 30 дней нет снимка с покрытием от 50%. Попробуйте другую дату.');
  }
  $('bandExport').onclick=()=>{if(spectral)download(spectral.kind+'_'+sceneDate(spectral.item)+'.tif',C.geotiff(spectral),'image/tiff')};
  bandBox.addEventListener('click',async e=>{
    const kind=e.target.dataset.index;if(!kind||!current)return;
-   const target=current;bandJob?.abort();const job=bandJob=new AbortController();
-   $('bandExport').hidden=true;
-   $('bandNote').textContent='Загружаем каналы '+kind+'…';
+   if(controller){noteBand('Дождитесь окончания загрузки снимка.');return}
+   const target=current,field=geometry;cancelBand();const job=bandJob=new AbortController();
+   $('bandExport').hidden=true;$('bandCancel').hidden=false;bandBox.setAttribute('aria-busy','true');
+   const native=C.bandPlan(target.item,kind);
+   const signal=AbortSignal.any([job.signal,AbortSignal.timeout(native?60000:120000)]);
    try{
-     const cache=bandCache.get(target)||{};bandCache.set(target,cache);
-     const [a,b,note]=spectralInfo[kind];
-     const result=cache[kind]||await C.loadIndex(target.item,geometry,{GeoTIFF,proj4},AbortSignal.any([job.signal,AbortSignal.timeout(60000)]),()=>{},{kind,a,b});
-     if(job.signal.aborted||current!==target)return;
-     if(!result.stats.valid)throw Error('Для этой даты нет пригодных пикселей.');
-     result.kind=kind;cache[kind]=result;spectral=result;mode='spectral';paint();
-     bandBox.querySelectorAll('[data-index]').forEach(x=>x.setAttribute('aria-pressed',String(x.dataset.index===kind)));
-     $('bandExport').hidden=false;
-     $('bandNote').textContent=`${note} Среднее ${fmt(result.stats.mean,3)} · видно ${fmt(result.stats.fieldCoverage*100)}% поля.`;
-   }catch(err){if(!job.signal.aborted)$('bandNote').textContent=kind+' недоступен. Проверьте соединение или выберите другую дату Sentinel-2.'}
+     if(!native)return await otherScene(kind,target,field,signal,job);
+     noteBand('Загружаем каналы '+kind+'…');
+     const progress=text=>{if(job===bandJob&&!signal.aborted)noteBand(kind+' · '+text)};
+     const result=bandCache.get(target)?.[kind]||await C.loadIndex(target.item,field,{GeoTIFF,proj4},signal,progress,{kind});
+     signal.throwIfAborted();
+     if(job!==bandJob||current!==target||field!==geometry)return;
+     if(!result.stats.valid)throw Error('Нет пригодных пикселей в границах поля. Выберите другую дату.');
+     showIndex(target,result,kind);
+   }catch(err){
+     if(job!==bandJob||current!==target||field!==geometry)return;
+     const why=signal.aborted?'Время ожидания истекло. Повторите попытку.':/^(Нет пригодных|Часть источников|В пределах)/.test(err.message)?err.message:'Не удалось прочитать каналы. Повторите попытку или выберите другой снимок.';
+     cancelBand();$('bandExport').hidden=!spectral;
+     noteBand(kind+' · '+why);
+   }
  });
  let initPromise;
  async function ready(){
