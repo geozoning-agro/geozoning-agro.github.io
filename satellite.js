@@ -268,10 +268,28 @@
  function stopSeason(){if(seasonTimer){clearInterval(seasonTimer);seasonTimer=null;}$('seasonPlay').textContent='▶ Показать изменения';}
 
  const seasonCard=document.querySelector('.season-card') || fieldTools.querySelector('.season-card');
- const seasonSection=document.createElement('details');
- seasonSection.className='sat-card';
- seasonSection.innerHTML='<summary>Сезон и годовой отчёт</summary><p><a href="#satellite">Выбрать поле на карте</a></p>';
+ const samplesPanel=$('cornPanel');
+ const seasonSection=document.createElement('section');
+ seasonSection.id='fieldSeasonPanel';
+ seasonSection.innerHTML='<a class="button-link" href="#satellite">Выбрать поле на карте</a>';
  seasonSection.append(seasonCard);
+ const analyticsNav=document.createElement('nav');
+ analyticsNav.className='field-analytics-nav';
+ analyticsNav.setAttribute('aria-label','Разделы аналитики поля');
+ analyticsNav.innerHTML='<button type="button" aria-pressed="true">Сезон и годовой отчёт</button><button type="button" aria-pressed="false">Полевые замеры</button>';
+ samplesPanel.before(analyticsNav,seasonSection);
+ function selectAnalytics(showSamples){
+   seasonSection.hidden=showSamples;
+   samplesPanel.hidden=!showSamples;
+   analyticsNav.firstElementChild.setAttribute('aria-pressed',String(!showSamples));
+   analyticsNav.lastElementChild.setAttribute('aria-pressed',String(showSamples));
+   samplesPanel.parentElement.classList.toggle('show-field-samples',showSamples);
+   document.body.classList.toggle('show-field-samples',showSamples);
+   if(showSamples)stopSeason();
+ }
+ analyticsNav.firstElementChild.onclick=()=>selectAnalytics(false);
+ analyticsNav.lastElementChild.onclick=()=>selectAnalytics(true);
+ selectAnalytics(false);
  const allMonths=document.createElement('button');
  allMonths.type='button';
  allMonths.textContent='Выбрать весь год';
@@ -280,7 +298,7 @@
    for(const input of monthBox.querySelectorAll('input'))input.checked=!input.disabled;
    resetSeason();
  };
- $('cornPanel').before(seasonSection);
+
  subnav.querySelector('[data-sat-tab="season"]').remove();
  const annual=document.createElement('section');
  annual.hidden=true;
