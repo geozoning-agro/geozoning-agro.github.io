@@ -60,3 +60,16 @@ body[data-page="satellite"] [data-sat-panel="weather"] .field-weather{max-width:
 .weather-hour-rail b{font-size:20px;color:#214d39}
 .weather-hour-rail small{line-height:1.5;color:#3e6151}
 #weatherHours h4{font-size:14px;margin:10px 0}
+
+body[data-page="satellite"] [data-sat-panel="weather"] .weather-now{grid-template-columns:auto minmax(0,1fr) minmax(240px,.85fr);gap:clamp(12px,3vw,34px)}
+body[data-page="satellite"] [data-sat-panel="weather"] .weather-quick{grid-column:auto;border-top:0;border-left:1px solid #d0e1df;padding:12px 0 12px 22px;gap:16px}
+body[data-page="satellite"] [data-sat-panel="weather"] .weather-quick b{font-size:clamp(15px,2vw,24px)}
+body[data-page="satellite"] [data-sat-panel="weather"] #weatherDays{display:grid;grid-template-columns:repeat(7,minmax(0,1fr))}
+body[data-page="satellite"] [data-sat-panel="weather"] #weatherDays article{min-width:0;padding:12px}
+body[data-page="satellite"] [data-sat-panel="weather"] #weatherDays article span,
+body[data-page="satellite"] [data-sat-panel="weather"] #weatherDays article small{font-size:12px;line-height:1.45}
+@media(max-width:1000px){body[data-page="satellite"] [data-sat-panel="weather"] #weatherDays{grid-template-columns:repeat(auto-fit,minmax(125px,1fr))}}
+@media(max-width:700px){
+body[data-page="satellite"] [data-sat-panel="weather"] .weather-now{grid-template-columns:auto minmax(0,1fr)}
+body[data-page="satellite"] [data-sat-panel="weather"] .weather-quick{grid-column:1/-1;border-left:0;border-top:1px solid #d0e1df;padding:12px 0 0}
+}
