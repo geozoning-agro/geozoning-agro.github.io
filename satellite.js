@@ -784,7 +784,24 @@
    const groups=window.Farm?.active()?.seasons||{};
    const years=Object.keys(groups).sort().reverse();
    past.innerHTML='<div class="farm-overline">ИСТОРИЯ НАБЛЮДЕНИЙ</div><h3>Сравнение сезонов</h3><p>Соберите сезон за разные годы. В таблице останутся доступные месяцы по текущей границе. Учитывайте культуру, фазу и дату посева.</p>';
-   if(!years.length)return;
+   past.insertAdjacentHTML('beforeend','<p><b>Плодородие почвы</b> оценивают по почвенным анализам. NDVI отражает растительность. Для графиков гумуса, pH, фосфора и калия нужны измерения за соответствующие годы.</p>');
+   if(!years.length){past.insertAdjacentHTML('beforeend','<p>Для сравнения выберите год и месяцы выше, нажмите «Собрать сезон», затем повторите для другого года. График появится здесь.</p>');return;}
+   const palette=['#176149','#bc662b','#477db2','#9265aa','#ba8e22','#388c95'];
+   const width=900,height=300,left=52,right=20,top=20,bottom=44;
+   const xx=m=>left+m*(width-left-right)/11,yy=n=>top+(1-n)*(height-top-bottom)/1.2;
+   let svg='<svg viewBox="0 0 900 300" role="img" aria-label="Сравнение среднего NDVI по месяцам и годам" style="width:100%;min-width:600px;height:auto;background:white;border-radius:12px">';
+   for(const v of [-.2,0,.2,.4,.6,.8,1])svg+=`<line x1="${left}" x2="${width-right}" y1="${yy(v)}" y2="${yy(v)}" stroke="#e1e9e2"/><text x="44" y="${yy(v)+4}" text-anchor="end" font-size="12" fill="#526b5c">${fmt(v,1)}</text>`;
+   monthNames.forEach((m,i)=>svg+=`<text x="${xx(i)}" y="280" text-anchor="middle" font-size="12" fill="#526b5c">${m.slice(0,3)}</text>`);
+   years.forEach((year,k)=>{const color=palette[k%palette.length];let previousPoint=null;
+     for(let month=0;month<12;month++){const s=groups[year].find(x=>Number(x.date.slice(5,7))===month+1&&Number.isFinite(x.mean));
+       if(!s){previousPoint=null;continue;}const x=xx(month),y=yy(Math.max(-.2,Math.min(1,s.mean)));
+       if(previousPoint)svg+=`<line x1="${previousPoint.x}" y1="${previousPoint.y}" x2="${x}" y2="${y}" stroke="${color}" stroke-width="2.5"/>`;
+       svg+=`<circle cx="${x}" cy="${y}" r="5" fill="${color}" tabindex="0"><title>${escape(year)} · ${date(s.date)} · NDVI ${fmt(s.mean,3)} · видно ${fmt(s.coverage*100)}% поля</title></circle>`;
+       previousPoint={x,y};
+     }
+   });
+   svg+='</svg>';
+   past.insertAdjacentHTML('beforeend','<h4>NDVI по месяцам за разные годы</h4><div class="farm-scroll">'+svg+'</div><div class="farm-row">'+years.map((year,k)=>`<span style="color:${palette[k%palette.length]};font-weight:700">● ${escape(year)}</span>`).join('')+'</div><p>Пробелы означают отсутствие наблюдений. Линии соединяют только соседние месяцы. Разница может зависеть от культуры, даты посева, погоды и качества снимков.</p>');
    const rows=years.map(y=>`<tr><th>${escape(y)}</th>${monthNames.map((m,i)=>{
      const x=groups[y].find(q=>Number(q.date.slice(5,7))===i+1);
      return x?`<td style="background:rgba(95,168,91,${Math.min(.6,Math.max(0,x.mean*.65))})" title="${date(x.date)} · ${fmt(x.coverage*100)}%">${fmt(x.mean,2)}</td>`:'<td>—</td>'
