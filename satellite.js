@@ -190,11 +190,47 @@
  $('seasonNote').textContent='Для каждой даты показаны цветной снимок и карта NDVI одной сцены Sentinel‑2. Светлая линия — ваша граница. Пропущенные даты не достраиваются.';
  let weatherRequest=0,seasonFrames=[],seasonTimer=null,seasonIndex=0,seasonVisualJob=null;
  const hero=host.querySelector('.sat-hero'),stepbar=host.querySelector('.sat-stepbar'),layout=host.querySelector('.sat-layout'),guide=host.querySelector('.sat-guide'),method=host.querySelector('.sat-method');
- const subnav=document.createElement('nav');subnav.className='sat-subnav';subnav.setAttribute('aria-label','Разделы спутникового анализа');subnav.innerHTML='<button type="button" class="current" data-sat-tab="field" aria-selected="true">Поле и снимки</button><button type="button" data-sat-tab="risk" aria-selected="false">Риски <small id="satRiskBadge">0</small></button><button type="button" data-sat-tab="season" aria-selected="false">Сезон</button><button type="button" data-sat-tab="help" aria-selected="false">Как пользоваться</button>';
+ const subnav=document.createElement('nav');subnav.className='sat-subnav';subnav.setAttribute('aria-label','Разделы спутникового анализа');subnav.innerHTML='<button type="button" class="current" data-sat-tab="field" aria-selected="true">Карта</button><button type="button" data-sat-tab="settings" aria-selected="false">Поле и снимки</button><button type="button" data-sat-tab="details" aria-selected="false">Данные снимка</button><button type="button" data-sat-tab="weather" aria-selected="false">Погода</button><button type="button" data-sat-tab="risk" aria-selected="false">Риски <small id="satRiskBadge">0</small></button><button type="button" data-sat-tab="season" aria-selected="false">Сезон</button><button type="button" data-sat-tab="help" aria-selected="false">Как пользоваться</button>';
  const tabs=document.createElement('div');tabs.className='sat-tab-panels';tabs.innerHTML='<section class="sat-tab-panel sat-field-panel" data-sat-panel="field"></section><section class="sat-tab-panel sat-risk-panel" data-sat-panel="risk" hidden><div class="sat-tab-intro"><div><span class="sat-kicker">КОНТРОЛЬ ПОЛЯ</span><h3>Сначала проверьте главное</h3><p>Сервис объединяет спутниковые изменения, качество снимка, погоду и записи осмотров. Это очередь проверки, а не диагноз растения.</p></div></div><div class="risk-dashboard"><section class="sat-card risk-main"><div class="risk-head"><div><span class="sat-kicker">ЦЕНТР РИСКОВ</span><h3>Что требует внимания</h3><p id="riskLead">Выберите поле — мы соберём сигналы в одном месте.</p></div><div class="risk-score"><strong id="riskScore">—</strong><span>состояние</span></div></div><div class="risk-summary"><div><span>Срочно проверить</span><strong id="riskUrgent">0</strong></div><div><span>Обратить внимание</span><strong id="riskAttention">0</strong></div><div><span>Спокойно</span><strong id="riskCalm">0</strong></div></div><div id="riskList" class="risk-list"></div></section><aside class="sat-card risk-side"><span class="sat-kicker">ЧТО ДЕЛАТЬ</span><h3>Простой порядок</h3><ol><li>Откройте сигнал и посмотрите его причину.</li><li>Сравните похожие даты и погоду.</li><li>Проверьте отмеченный участок на месте.</li><li>Запишите результат в разделе «Моё поле».</li></ol><button id="riskOpenField" type="button" class="primary">Открыть карту поля</button><p class="risk-disclaimer"><strong>Важно:</strong> NDVI и погода не определяют нехватку удобрений или болезнь. Они помогают понять, куда направить агронома.</p></aside></div></section><section class="sat-tab-panel sat-season-panel" data-sat-panel="season" hidden><div class="sat-tab-intro"><div><span class="sat-kicker">ДИНАМИКА ПОЛЯ</span><h3>Сравните поле по месяцам</h3><p>Выберите год и месяцы. Для каждого месяца ищем один снимок, на котором видно хотя бы 35% поля.</p></div></div></section><section class="sat-tab-panel sat-help-panel" data-sat-panel="help" hidden></section>';
  hero.after(subnav,tabs);tabs.querySelector('[data-sat-panel="field"]').append(stepbar,layout);tabs.querySelector('[data-sat-panel="season"]').append(fieldTools);tabs.querySelector('[data-sat-panel="help"]').append(insight,guide,method);
  const weatherCard=fieldTools.querySelector('.field-weather');
- layout.querySelector('.sat-controls').prepend(weatherCard);
+ function addSatellitePanel(name){
+   const panel=document.createElement('section');
+   panel.className='sat-tab-panel';
+   panel.dataset.satPanel=name;
+   panel.hidden=true;
+   tabs.append(panel);
+   return panel;
+ }
+ const settingsPanel=addSatellitePanel('settings');
+ const controls=layout.querySelector('.sat-controls');
+ settingsPanel.append(controls);
+ controls.classList.add('sat-settings-grid');
+ const sceneList=$('satScenes').closest('section');
+ if(sceneList)settingsPanel.append(sceneList);
+ const detailPanel=addSatellitePanel('details');
+ const detailEmpty=document.createElement('p');
+ detailEmpty.className='sat-card';
+ detailEmpty.textContent='Выберите поле и откройте снимок на карте, чтобы увидеть расчёт NDVI и цветное изображение.';
+ detailPanel.append(detailEmpty,$('satResults'));
+ const resultObserver=new MutationObserver(()=>{detailEmpty.hidden=!$('satResults').hidden;});
+ resultObserver.observe($('satResults'),{attributes:true,attributeFilter:['hidden']});
+ addSatellitePanel('weather').append(weatherCard);
+ hero.hidden=true;
+ stepbar.hidden=true;
+ layout.classList.add('sat-layout-map-first');
+ const mapSettings=document.createElement('button');
+ mapSettings.type='button';
+ mapSettings.textContent='Настроить поиск';
+ mapSettings.onclick=()=>switchSatTab('settings');
+ layout.querySelector('.sat-map-bottom').append(mapSettings);
+ const mapDetails=document.createElement('button');
+ mapDetails.type='button';
+ mapDetails.textContent='Данные снимка';
+ mapDetails.onclick=()=>switchSatTab('details');
+ layout.querySelector('.sat-map-bottom').append(mapDetails);
+ const statusRow=$('satStatus').parentElement;
+ subnav.after(statusRow);
  const weatherDetails=document.createElement('details');
  weatherDetails.innerHTML='<summary>Прогноз по дням</summary>';
  weatherDetails.append($('weatherDays'),$('weatherNote'),$('weatherRefresh'));
@@ -240,9 +276,9 @@
   if(geometry){const weather=$('weatherAdvice'),level=weather?.dataset.level;if(['rain','snow','wind','heat','dry'].includes(level))add(level==='heat'||level==='dry'?'attention':'attention','Погода влияет на план работ',weather.textContent,'Источник: прогноз Open-Meteo','weather','Открыть погоду');else if(level==='good')add('calm','Погода не мешает осмотру',weather.textContent,'Источник: прогноз Open-Meteo','weather','Открыть погоду');else if(level==='error')add('attention','Прогноз временно недоступен','Спутниковый анализ работает, но условия выезда сейчас не проверены.','Источник: прогноз погоды','weather','Открыть погоду');
    const inspections=fieldJournal().filter(item=>/осмотр/i.test(item.type||'')&&item.date).sort((a,b)=>String(b.date).localeCompare(String(a.date)));if(!inspections.length)add('attention','Нет записи последнего осмотра','Добавьте результат проверки поля, чтобы спутниковые изменения не оставались без объяснения.','Источник: журнал «Моё поле»','journal','Записать осмотр');else{const age=Math.floor((Date.now()-Date.parse(inspections[0].date+'T12:00:00'))/86400000);if(age>14)add('attention','Поле давно не осматривали',`Последняя запись об осмотре была ${age} дн. назад.`,'Источник: журнал «Моё поле»','journal','Открыть журнал');else add('calm','Осмотр зафиксирован недавно',`Последняя запись была ${Math.max(0,age)} дн. назад.`,'Источник: журнал «Моё поле»','journal','Открыть журнал');}}
   if(seasonFrames.length>=2){const first=seasonFrames[0].result.stats.mean,last=seasonFrames.at(-1).result.stats.mean,change=last-first;if(change<=-.1)add('urgent','Снижение за выбранный сезон',`Средний NDVI изменился на ${fmt(change,2)} между первой и последней пригодной датой.`,'Источник: сезонная лента','season','Открыть сезон');else if(change<-.04)add('attention','Сезонная динамика идёт вниз',`Изменение среднего NDVI: ${fmt(change,2)}. Сопоставьте даты с фазой культуры и работами.`,'Источник: сезонная лента','season','Открыть сезон');else add('calm','Резкого сезонного снижения нет',`Изменение среднего NDVI: ${fmt(change,2)}.`,'Источник: сезонная лента','season','Открыть сезон');}
-  const list=$('riskList');list.replaceChildren();const order={urgent:0,attention:1,calm:2};signals.sort((a,b)=>order[a.level]-order[b.level]);signals.forEach(signal=>{const item=document.createElement('article');item.className='risk-item';item.dataset.level=signal.level;item.innerHTML=`<div><h4>${escape(signal.title)}</h4><p>${escape(signal.text)}</p><small>${escape(signal.source)}</small></div><button type="button" class="risk-action">${escape(signal.label)} →</button>`;item.querySelector('button').onclick=()=>{if(signal.action==='journal')location.hash='#field';else if(signal.action==='weather'){switchSatTab('field');weatherDetails.open=true;weatherCard.scrollIntoView({block:'center'});}else switchSatTab(signal.action);};list.append(item);});
+  const list=$('riskList');list.replaceChildren();const order={urgent:0,attention:1,calm:2};signals.sort((a,b)=>order[a.level]-order[b.level]);signals.forEach(signal=>{const item=document.createElement('article');item.className='risk-item';item.dataset.level=signal.level;item.innerHTML=`<div><h4>${escape(signal.title)}</h4><p>${escape(signal.text)}</p><small>${escape(signal.source)}</small></div><button type="button" class="risk-action">${escape(signal.label)} →</button>`;item.querySelector('button').onclick=()=>{if(signal.action==='journal')location.hash='#field';else if(signal.action==='weather'){switchSatTab('weather');weatherDetails.open=true;weatherCard.scrollIntoView({block:'center'});}else switchSatTab(signal.action);};list.append(item);});
   const urgent=signals.filter(x=>x.level==='urgent').length,attention=signals.filter(x=>x.level==='attention').length,calm=signals.filter(x=>x.level==='calm').length;$('riskUrgent').textContent=urgent;$('riskAttention').textContent=attention;$('riskCalm').textContent=calm;$('satRiskBadge').textContent=urgent+attention;$('riskScore').textContent=urgent?'Проверить':attention?'Внимание':geometry?'Спокойно':'Старт';$('riskLead').textContent=urgent?`Есть ${urgent} срочных сигнала. Начните с верхнего.`:attention?`Есть ${attention} сигнала для проверки.`:geometry?'Срочных сигналов по доступным данным нет.':'Выберите поле — мы соберём сигналы в одном месте.';}
- try{const savedTab=sessionStorage.getItem('geozoning-satellite-tab');if(['field','risk','help'].includes(savedTab))switchSatTab(savedTab);}catch(_error){}
+ try{const savedTab=sessionStorage.getItem('geozoning-satellite-tab');if(savedTab==='field')switchSatTab('field');}catch(_error){}
  const style=document.createElement('style');style.textContent='.field-story{margin-bottom:20px;background:linear-gradient(125deg,#edf4df,#fff);border:1px solid #d3e0c5}.field-story h3{font-size:25px}.field-story p{font-size:13px;line-height:1.7}#storyTimeline{display:flex;gap:8px;overflow:auto;padding:12px 0}#storyTimeline button{flex-shrink:0}#storyVisits a{display:inline-block;margin:8px;padding:10px;background:#e9f0df;border-radius:8px}#storyComparison{height:320px;position:relative;background:#233f32;overflow:hidden;border-radius:14px}#storyComparison img{position:absolute;width:100%;height:100%;object-fit:contain;image-rendering:pixelated}#storyNew{clip-path:inset(0 0 0 50%)}.story-dialog{max-width:820px;background:#f4f7ed}.story-dialog h2{font-size:32px}.story-dialog p{font-size:17px;line-height:1.8}.story-dialog progress{width:100%;accent-color:#315d43}.story-dialog .sat-buttons{margin-top:24px}';
  document.head.append(style);
  const storyDialog=document.createElement('dialog');storyDialog.className='story-dialog';storyDialog.innerHTML='<button id="storyClose" class="close" aria-label="Закрыть">×</button><span class="sat-kicker">GEOZONING · ПОЛЕ ПОД КОНТРОЛЕМ</span><progress id="storyProgress" max="5"></progress><h2 id="storyTitle"></h2><p id="storyText"></p><div class="sat-buttons"><button id="storyBack">Назад</button><button id="storyNext" class="primary">Далее →</button></div>';document.body.append(storyDialog);
