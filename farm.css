@@ -70,6 +70,11 @@ body:is([data-page="assistant"],[data-page="monitor"],[data-page="home"]) .farm-
 .farm-bands{padding:12px 16px;border-top:1px solid var(--rule);background:#f7faf4;font-size:13px}
 .farm-bands[hidden],.farm-bands [hidden]{display:none!important}
 .farm-bands small{flex:1 1 270px}
+.farm-bands button[data-index][aria-pressed="true"],.farm-bands button[data-index][aria-pressed="true"]:hover:not(:disabled){background:#15523d;border-color:#15523d;color:white}
+.farm-bands button[data-index]{padding:9px 14px;min-width:66px}
+.farm-bands button[data-index]:focus-visible{outline:2px solid #498662;outline-offset:3px}
+.farm-bands #bandUse{cursor:pointer}
+.farm-bands #bandUse:hover{background:#0d402e}
 .farm-scale{display:flex;align-items:center;gap:10px}
 .farm-scale i{background:linear-gradient(90deg,#9c543d,#e7cb8d,#377a50);width:180px;height:7px;border-radius:8px}
 .sat-map-bottom .farm-choice{display:flex;align-items:center;gap:8px}

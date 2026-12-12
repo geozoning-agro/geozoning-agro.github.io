@@ -646,6 +646,7 @@
  function resetBands(){
    cancelBand();spectral=null;bandBox.hidden=!current;
    $('bandExport').hidden=true;if(!current)return;
+   $('satPixel').textContent='Наведите курсор на поле или нажмите на точку, чтобы узнать NDVI и координаты.';
    $('bandSource').textContent=C.label(current.item)+' · '+date(sceneDate(current.item));
    bandBox.querySelectorAll('[data-index]').forEach(b=>{
      const k=b.dataset.index,desc=describeIndex(current.item,k);
@@ -664,6 +665,7 @@
    const cache=bandCache.get(target)||{};cache[kind]=result;bandCache.set(target,cache);
    result.kind=kind;spectralInfo[kind]=[null,null,describeIndex(result.item,kind)];
    spectral=result;mode='spectral';hoverTooltip?.remove();paint();
+   $('satPixel').textContent='Наведите курсор на поле или нажмите на точку, чтобы узнать '+kind+' и координаты.';
    bandBox.querySelectorAll('[data-index]').forEach(x=>x.setAttribute('aria-pressed',String(x.dataset.index===kind)));
    $('bandExport').hidden=false;noteBand(bandSummary(result));
  }
@@ -709,7 +711,7 @@
        if($('satTo').value<sceneDate(item))$('satTo').value=sceneDate(item);
        if(Number($('satCloud').value)<item.properties['eo:cloud_cover'])$('satCloud').value='100';
        current=scene;previous=delta=null;mode='relative';clearPoints();resultView();showIndex(scene,result,kind);
-       status('Открыт '+kind+' · '+label+' · '+when+' · '+fmt(result.stats.fieldCoverage*100)+'% поля.');
+       status('Выбран снимок · '+label+' · '+when+'. Покрытие по NDVI — '+fmt(scene.stats.fieldCoverage*100)+'% поля.');
      };
      return;
    }
