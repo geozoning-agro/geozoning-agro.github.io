@@ -50,3 +50,13 @@
 .season-source{display:inline-block;margin-top:10px;font-size:11px;color:#245844}
 @media(max-width:650px){.season-pictures{grid-template-columns:1fr}.season-picture{height:220px}}
 
+
+body[data-page="satellite"] [data-sat-panel="weather"] .field-weather{max-width:none;padding:clamp(16px,3vw,30px)}
+.field-weather .weather-now{padding:clamp(14px,3vw,25px);margin:12px 0}
+.field-weather .weather-now-copy strong{font-size:clamp(38px,6vw,64px)}
+.field-weather #weatherDays{grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:8px}
+.weather-hour-rail{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(90px,1fr);gap:8px;overflow:auto;padding-bottom:8px}
+.weather-hour-rail article{display:grid;gap:6px;padding:10px;border:1px solid #d8e4d8;border-radius:10px;background:#f5f8f2}
+.weather-hour-rail b{font-size:20px;color:#214d39}
+.weather-hour-rail small{line-height:1.5;color:#3e6151}
+#weatherHours h4{font-size:14px;margin:10px 0}
