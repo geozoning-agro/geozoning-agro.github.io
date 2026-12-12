@@ -6,7 +6,7 @@ const FarmCore=(()=>{
  const stamp=x=>x.properties.datetime;
  const score=(r,method,now)=>{
    const coverage=r.stats.fieldCoverage, days=age(stamp(r.item),now);
-   if(!r.stats.valid||!Number.isFinite(r.stats.mean)||coverage<.50)return -Infinity;
+   if(!r.stats.valid||!Number.isFinite(r.stats.mean)||!Number.isFinite(coverage)||coverage<.50||coverage>1||!Number.isFinite(days))return -Infinity;
    const finer=r.step===10?.01:0;
    if(method==='fresh')return -days+coverage*.5+finer;
    if(method==='quality')return coverage*10000+finer*10-days/1000;
@@ -49,9 +49,11 @@ const FarmCore=(()=>{
    if(!s||s.mean==null)return [1,'Нужен снимок'];
    if(age(s.date,now)>30||f.demo)return [1,'Архив'];
    if(s.coverage<.8)return [1,'Мало данных'];
+   if(f.stage==='mature')return [0,'Созревание'];
+   if(f.stage==='bare')return [0,'Вне вегетации'];
    if(!['early','growing','flowering','filling'].includes(f.stage))return [1,'Уточнить фазу'];
    if(s.diff!=null&&s.diff<=-.10)return [3,'Проверить спад'];
-   if(s.diff!=null&&s.diff<-.04||s.mean<.30&&f.stage!=='early')return [2,'Осмотреть'];
+   if(s.diff!=null&&s.diff<=-.04||s.mean<.30&&f.stage!=='early')return [2,'Осмотреть'];
    return s.diff==null?[0,'Нет сравнения']:[0,'Без резкого спада'];
  }
  function index(kind,n,b){

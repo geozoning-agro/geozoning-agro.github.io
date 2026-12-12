@@ -78,7 +78,16 @@ body:is([data-page="assistant"],[data-page="monitor"],[data-page="home"]) .farm-
 #satRiskBadge[hidden]{display:none}
 @media(min-width:951px){
  body:not([data-page="assistant"]){background:#f4f6f1}
- body:not([data-page="assistant"]) .app-sidebar{background:linear-gradient(155deg,#123e32,#0c3028);overflow-y:auto;scrollbar-width:thin}
+ body:not([data-page="assistant"]) .app-sidebar{background:linear-gradient(155deg,#123e32,#0c3028);overflow:visible}
+ body:not([data-page="assistant"]) .app-sidebar .app-nav{overflow-y:auto;overflow-x:hidden;min-height:0;scrollbar-width:thin;scrollbar-color:#77a28e transparent}
+ body:not([data-page="assistant"]) .app-sidebar .side-note{flex-shrink:0}
+ .farm-practice{padding:10px 18px;font-size:13px;background:#fff2cb;color:#614708;text-align:center;border-radius:12px;margin:12px 0}
+ .farm-practice a{color:inherit;text-decoration:underline;margin-left:12px}
+ #farmShelf{border-block-start:1px solid #e6ebe2;margin-top:12px;padding:14px 0}
+ #farmShelf summary{cursor:pointer;color:#285d47;font-weight:650}
+ #farmShelf article{padding-top:12px}
+ .farm-acts{flex-wrap:wrap}
+ .farm-acts button[data-archive]{color:#677568}
  body:not([data-page="assistant"]) .app-sidebar .side-note{padding-top:12px}
  body:not([data-page="assistant"]) .app-nav a{padding-block:12px}
  body:not([data-page="assistant"]) .app-nav a.current{color:#173e2c;background:#d6efa5}

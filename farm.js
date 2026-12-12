@@ -2,14 +2,20 @@
 'use strict';
 (()=>{
  const hub=GeoZoningFieldHub,sat=GZsat,core=FarmCore,esc=escapeHTML,go=GZgo;
- const q=s=>document.querySelector(s),key='gz-farm-v9',today=()=>new Date().toISOString().slice(0,10);
+ const practice=new URLSearchParams(location.search).get('demo')==='1';
+ const q=s=>document.querySelector(s),key=practice?'gz-demo-v9':'gz-farm-v9',today=()=>{
+   const now=new Date();return new Date(now.getTime()-now.getTimezoneOffset()*60000).toISOString().slice(0,10)
+ };
+ if(practice)q('.pagehead').insertAdjacentHTML('afterend','<div class="farm-practice">Учебный режим · поля и журнал доступны только в этой вкладке. Фото хранятся до перезагрузки. <a href="?v=902#home">Вернуться в хозяйство</a></div>');
+ const temporaryPhotos=new Map(); // Учебные фотографии не попадают в основное хранилище.
  const fmt=(n,d=1)=>Number.isFinite(n)?n.toLocaleString('ru-RU',{maximumFractionDigits:d}):'—';
  const money=n=>Number.isFinite(n)?fmt(n,0)+' ₽':'—',day=s=>s?new Date(s+'T12:00:00').toLocaleDateString('ru-RU'):'—';
  const fresh=(name='')=>({id:crypto.randomUUID(),name,crop:'',stage:'unknown',area:'',geometry:null,shot:null,seasons:{},history:[],journal:[],costs:[],tasks:[],visits:[],rotation:[],rate:'',price:''});
  const fieldName=f=>f.name||'Новое поле',area=g=>String(Number(SatelliteCore.area(g.coordinates[0]).toFixed(2)));
- const read=(k,fallback)=>{try{return JSON.parse(localStorage.getItem(k))??fallback}catch{return fallback}};
- const fields=read(key,[]);
- if(!fields.length){
+ const read=(k,fallback)=>{try{return JSON.parse((practice?sessionStorage:localStorage).getItem(k))??fallback}catch{return fallback}};
+ const saved=read(key,[]),archived=saved.filter(f=>f.archived),fields=saved.filter(f=>!f.archived);
+ if(practice)for(const f of saved)f.photo=false;
+ if(!practice&&!saved.length){
    const old=hub.initial();
    if(old.costs.length||old.journal.length||old.area)fields.push({...fresh('Журнал до обновления'),...old});
    for(const entry of read('pole-satellite-fields-v1',[])){
@@ -19,14 +25,16 @@
  let active=fields.find(f=>f.id===read(key+'-active',''))||fresh(),switching=false,writing=null,scan=null,saveTimer,photoRevision=0;
  const known=()=>fields.includes(active),remember=()=>{if(!known())fields.push(active)};
  function persist(){
-   if(!known()&&(active.name||active.crop||active.geometry||active.costs.length||active.journal.length||active.tasks.length||active.area||active.rotation.length))remember();
+   if(!known()&&(active.name||active.crop||active.geometry||active.costs.length||active.journal.length||active.tasks.length||active.area||active.rotation.length||active.rate||active.price||active.sow||active.stage!=='unknown'))remember();
    try{
-     localStorage.setItem(key,JSON.stringify(fields));
-     localStorage.setItem(key+'-active',JSON.stringify(known()?active.id:''));
+     const storage=practice?sessionStorage:localStorage;
+     storage.setItem(key,JSON.stringify(fields.concat(archived)));
+     storage.setItem(key+'-active',JSON.stringify(known()?active.id:''));
      return true;
    }catch{toast('Не удалось сохранить данные. Выгрузите копию хозяйства.');return false}
  }
  function photoDb(id,project){
+   if(practice){if(project)temporaryPhotos.set(id,structuredClone(project));return Promise.resolve(structuredClone(temporaryPhotos.get(id)))}
    return new Promise((ok,fail)=>{
      const req=indexedDB.open('gz-projects',1);
      req.onupgradeneeded=()=>req.result.createObjectStore('photos');
@@ -55,7 +63,7 @@
    remember();persist();syncInputs();refresh();
    try{
      if(state.source)await storePhoto();
-     if(persist())toast('Поле сохранено в этом браузере'+(state.source?' вместе с фото и замерами.':'.'));
+     if(persist())toast(practice?'Учебное поле сохранено во вкладке.':'Поле сохранено в этом браузере'+(state.source?' вместе с фото и замерами.':'.'));
      refresh();
    }catch(e){toast('Фото не сохранено. Завершите анализ и скачайте проект.')}
  }
@@ -85,6 +93,7 @@
  monitor.innerHTML=`<div class="farm-banner"><div><div class="farm-overline">ОБЗОР ХОЗЯЙСТВА</div><div id="farmTotals"></div></div><div class="farm-acts"><button id="farmScan">Обновить снимки</button><button class="primary" data-new>＋ Добавить поле</button></div></div>
  <section class="farm-box farm-table"><div class="farm-row"><h2>Поля</h2><input id="farmSearch" type="search" aria-label="Поиск поля" placeholder="Название или культура"><select id="farmSort" aria-label="Сортировка"><option value="priority">По приоритету</option><option value="name">По названию</option><option value="area">По площади</option></select></div>
  <p id="farmProgress" role="status"></p><div id="farmList"></div>
+ <details id="farmShelf" hidden><summary id="farmShelfTitle"></summary><div id="farmShelfList"></div></details>
  <div class="farm-row farm-foot"><span>Данные хранятся в этом браузере</span><button id="farmBackup">Скачать копию</button><button id="farmImport">Импорт копии</button><input id="farmFile" type="file" accept=".json" hidden></div></section>
  <div class="farm-box"><div class="farm-row"><h3>Календарь выездов</h3><button data-task>＋ Назначить осмотр</button></div><div id="farmAgenda"></div></div>
  <details class="farm-box"><summary>Как устроен мониторинг</summary><p>Обновление проверяет последние 90 дней для всех сохранённых границ, кроме примеров. Оно работает, пока вкладка открыта. Координаты области поиска передаются открытым каталогам. Новые снимки не заменяют выбранную вручную дату на карте.</p><p>В списке показано последнее наблюдение. Разница средних NDVI за две даты с покрытием от 80% служит ориентиром. Для сравнения общих пикселей откройте карту. В период роста спад от 0,10 получает высокий приоритет, от 0,04 — обычный. После 30 дней наблюдение считается архивным. Причину определяют на месте.</p></details>`;
@@ -98,7 +107,7 @@
    <button data-start="map"><b>Обвести на карте</b><span>Найдите хозяйство и укажите границу</span></button>
    <button data-start="file"><b>Импорт GeoJSON</b><span>Готовый контур в координатах WGS84</span></button>
    <button data-start="photo"><b>Загрузить фотографию</b><span>JPG, PNG или WebP до 30 МБ</span></button>
-   <button data-start="demo"><b>Открыть пример</b><span>Ставропольский край · июль 2025</span></button></div>`);
+   <button data-start="demo"><b>Открыть пример</b><span>Ставропольский край · июль 2025</span></button></div>${practice?'':'<p><a href="?v=902&amp;demo=1#home" target="_blank" rel="noopener">Попробовать в отдельной учебной вкладке ↗</a></p>'}`);
    dialog.querySelectorAll('[data-start]').forEach(b=>b.onclick=async()=>{
      const kind=b.dataset.start;dialog.close();
      if(!await change(fresh(),kind==='photo'?'map':'satellite'))return;
@@ -159,7 +168,7 @@
    return rows.map(({f,t})=>`<div class="farm-row farm-task ${t.done?'completed':''}"><time>${day(t.date)}</time><strong>${esc(t.title)}</strong><span>${esc(fieldName(f))}</span><button data-done="${t.id}" data-for="${f.id}">${t.done?'Вернуть в план':'Выполнено'}</button>${all?`<button data-open="${f.id}" data-target="work">К журналу →</button>`:''}</div>`).join('')||'<p>Запланированных выездов пока нет.</p>';
  }
  function taskForm(f){
-   if(!fields.length&&!active.name&&!active.geometry){toast('Сначала добавьте поле.');return}
+   if(!fields.length){toast('Сначала добавьте поле.');return}
    modal('Назначить осмотр',`<form id="farmTaskForm"><label>Поле<select id="farmTarget">${fields.map(x=>`<option value="${x.id}" ${x===f?'selected':''}>${esc(fieldName(x))}</option>`).join('')}</select></label><label>Дата<input type="date" id="farmDue" required value="${today()}"></label><label>Что проверить<input id="farmNote" required maxlength="200" placeholder="Например, осмотреть западную границу"></label><button class="primary">Добавить в план</button></form>`);
    $('farmTaskForm').onsubmit=e=>{e.preventDefault();const title=$('farmNote').value.trim(),target=fields.find(x=>x.id===$('farmTarget').value);if(!target||!title)return;
      target.tasks.push({title,date:$('farmDue').value,done:false,id:crypto.randomUUID()});persist();dialog.close();refresh()};
@@ -173,11 +182,14 @@
    $('farmList').innerHTML=rows.length?`<div class="farm-scroll"><table><thead><tr><th>Поле и культура</th><th>га</th><th>Снимок</th><th>NDVI</th><th>Δ NDVI</th><th>Состояние</th><th>Действия</th></tr></thead><tbody>${rows.map(({f,s,rank})=>`<tr>
    <td><button class="farm-link" data-open="${f.id}" data-target="summary">${esc(fieldName(f))}</button><small>${esc(f.crop||'Культура не указана')}${f.demo?' · пример':''}</small></td>
    <td>${f.area?fmt(+f.area,2):'—'}</td><td>${day(s?.date)}<small>${s?fmt(s.coverage*100)+'% поля':''}</small></td><td>${fmt(s?.mean,2)}</td><td>${s?.diff>0?'+':''}${fmt(s?.diff,3)}<small>${s?.diff!=null?'с '+day(s.prior):''}</small></td>
-   <td><b class="farm-state rank-${rank[0]}">${rank[1]}</b><small>${esc(f.info||'')}</small></td><td><div class="farm-acts">${f.geometry?`<button data-open="${f.id}" data-target="satellite">Карта</button>`:''}<button data-task="${f.id}">Осмотр</button></div></td></tr>`).join('')}</tbody></table></div>`:
+   <td><b class="farm-state rank-${rank[0]}">${rank[1]}</b><small>${esc(f.info||'')}</small></td><td><div class="farm-acts">${f.geometry?`<button data-open="${f.id}" data-target="satellite">Карта</button>`:''}<button data-task="${f.id}">Осмотр</button><button data-archive="${f.id}" title="Убрать из сводки с возможностью восстановления">В архив</button></div></td></tr>`).join('')}</tbody></table></div>`:
      fields.length?'<p>Ничего не найдено. Измените запрос.</p>':'<div class="farm-empty"><h3>Добавьте первое поле</h3><p>Обведите границу на карте или откройте GeoJSON. Здесь появятся история снимков, изменения NDVI и план выездов.</p><button class="primary" data-new>Добавить поле</button></div>';
    $('farmAgenda').innerHTML=tasks(true);
    $('farmScan').disabled=!scan&&!fields.some(x=>x.geometry&&!x.demo);
-   $('farmBackup').disabled=!fields.length;
+   $('farmBackup').disabled=!fields.length&&!archived.length;
+   $('farmShelf').hidden=!archived.length;
+   $('farmShelfTitle').textContent='Архив полей · '+archived.length;
+   $('farmShelfList').innerHTML=archived.map(f=>`<article class="farm-row"><b>${esc(fieldName(f))}</b><span>${esc(f.crop)} ${f.area?fmt(+f.area,2)+' га':''}</span><button data-return-field="${f.id}">Восстановить</button></article>`).join('');
  }
  $('farmSearch').oninput=$('farmSort').onchange=table;
  $('farmScan').onclick=async()=>{
@@ -228,7 +240,7 @@
    }
    $('farmKeep').disabled=state.busy||switching;
    $('farmContext').textContent=[f.area?f.area+' га':'',f.crop,s?day(s.date):'',f.demo?'Архивный пример':''].filter(Boolean).join(' · ')||'Добавьте контур или фото';
-   $('farmSaved').textContent=known()?'В этом браузере'+(f.photo?' · фото сохранено':''):'Черновик';
+   $('farmSaved').textContent=practice?'Учебный режим':known()?'В этом браузере'+(f.photo?' · фото сохранено':''):'Черновик';
    $('farmScene').innerHTML=s?`<div class="farm-row farm-observation"><b>NDVI ${fmt(s.mean,2)}</b><span>${esc(s.source)} · ${day(s.date)} · видно ${fmt(s.coverage*100)}%</span><button data-sat-view="details">Данные снимка →</button></div>`:'';
    $('homeStatus').textContent=state.busy?'Анализ…':[f.name,f.crop,state.demo?'Учебное фото':''].filter(Boolean).join(' · ')||'Начните с карты или снимка';
    $('homeSat').textContent=s?`${fmt(s.mean,2)}`:'—';$('homeSatNote').textContent=s?day(s.date)+' · '+fmt(s.coverage*100)+'% поля':f.geometry?'Контур добавлен':'Открыть карту →';
@@ -256,9 +268,9 @@
  }
  async function change(f,target='summary',force=false){
    if(!f||switching||state.busy||state.drawing){toast('Завершите текущую операцию.');return false}
-   if(f!==active||force){
+   if(f!==active||force||target==='satellite'&&f.geometry&&!sat.snapshot().geometry){
      if(state.source&&f!==active){
-       if(!active.photo&&!confirm('Сохранить фото и замеры текущего поля в этом браузере перед переключением? Отмена оставит поле открытым.')){refresh();return false}
+       if(!active.photo&&!practice&&!confirm('Сохранить фото и замеры текущего поля в этом браузере перед переключением? Отмена оставит поле открытым.')){for(const id of ['farmCurrent','satLibrary'])$(id).value=active.id;refresh();return false}
        try{remember();await storePhoto()}catch{toast('Не удалось сохранить снимок. Скачайте проект и повторите попытку.');return false}
      }
      switching=true;clearTimeout(saveTimer);sat.stop();
@@ -283,20 +295,19 @@
    if(switching)return;
    const {geometry:g,name}=e.detail;
    const same=x=>JSON.stringify(x.geometry)===JSON.stringify(g);
-   let next=fields.find(same);
+   let next=same(active)?active:fields.find(same);
    if(!next){
      next=active.geometry?fresh():active;
      next.name=name||next.name||'Поле '+(fields.length+1);
      next.geometry=g;next.area=area(g);next.demo=!!name?.startsWith('Архивный пример');
    }
    if(next!==active&&state.source){
-     if(state.result){
-       const prior=active,project=packProject();remember();
-       photoDb(prior.id,project).then(()=>{prior.photo=true;persist()}).catch(()=>toast('Не удалось записать фото.'));
-     }
      switching=true;removePhoto();switching=false
    }
-   use(next);if(next.photo&&!state.source)photoDb(next.id).then(p=>{if(p&&next===active)return restoreProject(p)}).catch(()=>toast('Не удалось открыть сохранённое фото.'));
+   use(next);if(next.photo&&!state.source){
+     switching=true;refresh();
+     photoDb(next.id).then(p=>{if(p&&next===active)return restoreProject(p)}).catch(()=>toast('Не удалось открыть сохранённое фото.')).finally(()=>{switching=false;syncInputs();refresh()});
+   }
  }
  document.addEventListener('gz:boundary',onBoundary);
  document.addEventListener('gz:edited',e=>{
@@ -321,7 +332,7 @@
    persist();refresh();
  });
  document.addEventListener('field:source',()=>{
-   if(!restoringProject){if(!active.name)active.name=state.demo?'Учебный пример':state.name;syncInputs();refresh()}
+   if(!restoringProject){clearTimeout(saveTimer);if(!active.name)active.name=state.demo?'Учебный пример':state.name;syncInputs();refresh()}
  });
  document.addEventListener('field:analysis',()=>{if(restoringProject&&!switching){
    const meta=projectMetadata();active.name=meta.name||active.name;active.crop=meta.crop==='Не указана'?'':meta.crop;active.stage=adviceData.context.stage;syncInputs();
@@ -331,6 +342,18 @@
    const el=e.target.closest('button,a');if(!el)return;
    const d=el.dataset;
    if(el.matches('[data-new]'))openNew();
+   if(d.archive||d.returnField){
+     const restore=!!d.returnField,from=restore?archived:fields,to=restore?fields:archived;
+     const f=from.find(x=>x.id===(d.archive||d.returnField));
+     if(!f||switching)return;
+     if(scan){toast('Дождитесь окончания обновления снимков.');return}
+     if(f===active&&!await change(fresh(),null))return;
+     const pos=from.indexOf(f);if(pos<0)return;
+     from.splice(pos,1);f.archived=!restore;to.push(f);
+     if(!persist()){to.pop();f.archived=restore;from.splice(pos,0,f)}
+     else toast(restore?'Поле возвращено в мониторинг.':'Поле перенесено в архив. Все записи сохранены.');
+     refresh();return;
+   }
    if(el.matches('[data-task]'))taskForm(fields.find(x=>x.id===d.task)||active);
    if(d.done){const f=fields.find(x=>x.id===d.for),task=f?.tasks.find(t=>t.id===d.done);if(task){task.done=!task.done;persist();refresh()}}
    if(d.open){const f=fields.find(x=>x.id===d.open);
@@ -346,7 +369,8 @@
  $('farmBackup').onclick=async()=>{
    try{
      if(active.photo&&state.source)await storePhoto();
-     const copies=await Promise.all(fields.map(async f=>({...f,project:f.photo?await photoDb(f.id):null})));
+     const copies=await Promise.all(fields.concat(archived).map(async f=>({...f,project:f.photo?await photoDb(f.id):null})));
+     if(copies.some(f=>f.photo&&!f.project))throw Error();
      download(new Blob([JSON.stringify({format:'GeoZoning-farm-1',fields:copies})],{type:'application/json'}),'GeoZoning-'+today()+'.json');
    }catch{toast('Не удалось создать копию. Дождитесь окончания обработки.')}
  };
@@ -363,7 +387,7 @@
        for(const k of ['crop','sow','visitsDate','area','rate','price'])f[k]=String(raw[k]??'');
        if([f.area,f.rate,f.price].some(x=>!Number.isFinite(+x)||+x<0))throw Error();
        if(Object.hasOwn(D.stages,raw.stage))f.stage=raw.stage;
-       f.demo=!!raw.demo;
+       f.demo=!!raw.demo;f.archived=!!raw.archived;
        if(raw.geometry){f.geometry=SatelliteCore.validate(raw.geometry);f.area=area(f.geometry)}
        for(const k of ['history','journal','costs','rotation','tasks','visits']){
          if(!Array.isArray(raw[k])||raw[k].some(x=>!x||typeof x!=='object'))throw Error();
@@ -380,12 +404,24 @@
        if(raw.project){await photoDb(f.id,FieldProject.validate(raw.project,A));f.photo=true}
        additions.push(f);
      }
-     fields.push(...additions);if(!persist()){fields.splice(fields.length-additions.length);return}
+     const nf=fields.length,na=archived.length;
+     for(const f of additions)(f.archived?archived:fields).push(f);
+     if(!persist()){fields.splice(nf);archived.splice(na);return}
      refresh();toast('Добавлено полей — '+additions.length);
    }catch{toast('Проверьте файл копии хозяйства. Импорт не выполнен.')}
  };
  q('.overview-metrics').insertAdjacentHTML('afterbegin','<a href="#satellite"><span>Средний NDVI</span><strong id="homeSat">—</strong><small id="homeSatNote"></small></a>');
- window.Farm={active:()=>active,refresh,saveActive,persist,summary,dirty};
+ function canReplace(g){
+   if(switching||!state.source)return true;
+   const same=x=>JSON.stringify(x.geometry)===JSON.stringify(g);
+   if(same(active)||!active.geometry&&!fields.some(same))return true;
+   if(state.busy||state.drawing||!state.result||!active.photo||projectDirty){
+     toast('Перед сменой границы завершите анализ и нажмите «Сохранить поле».');
+     return false;
+   }
+   return true;
+ }
+ window.Farm={active:()=>active,refresh,saveActive,persist,summary,dirty,canReplace};
  $('satSave').textContent='Сохранить поле';
  $('satName').maxLength=100;
  $('helpButton').addEventListener('click',e=>{
