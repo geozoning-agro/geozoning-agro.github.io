@@ -1,76 +1,25 @@
 <!doctype html>
-<html lang="ru">
-<head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<html lang="ru"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow,noarchive,nosnippet">
-<link rel="icon" href="geozoning-mark.png"><title>GeoZoning — спутниковая диагностика полей</title>
-<meta name="description" content="GeoZoning: спутниковая диагностика полей, карты NDVI, сравнение дат, оценка посевов и план полевого осмотра.">
-<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2313463a'/%3E%3Cpath d='M7 23V9h5v14m4 0V9h9v5h-9m0 4h9v5h-9' fill='none' stroke='%23bce66e' stroke-width='2'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="style.css">
-<link rel="stylesheet" href="zones.css">
-<link rel="stylesheet" href="workspace.css">
-<link rel="stylesheet" href="advisor.css">
-<link rel="stylesheet" href="corn.css">
-<link rel="stylesheet" href="navigation.css?v=13">
-<link rel="stylesheet" href="field-hub.css?v=1">
-<link rel="stylesheet" href="ai-demo.css?v=2">
-<link rel="stylesheet" href="vendor/leaflet.css"><link rel="stylesheet" href="satellite.css?v=17"><link rel="stylesheet" href="field-tools.css?v=1"><link rel="stylesheet" href="risk-center.css?v=1"><link rel="stylesheet" href="field-update.css?v=6"><style>
-.field-analytics-nav{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:6px;margin:0 0 16px;background:#eaf0e5;border:1px solid #dbe5d5;border-radius:14px}
-.field-analytics-nav button{min-height:46px;padding:8px 12px;border:0;border-radius:9px;background:transparent;color:#204736;font:inherit;font-weight:700}
-.field-analytics-nav button[aria-pressed="true"]{background:#1c4838;color:white}
-#fieldSeasonPanel > a{margin-bottom:12px}
-#page-yield [hidden]{display:none!important}
-body[data-page="yield"]:not(.show-field-samples) #topUpload,
-body[data-page="yield"]:not(.show-field-samples) .projectbar{display:none!important}
-#page-yield .corn-head,#page-yield .mini-steps{display:none}
-body[data-page="satellite"] :is(.sat-hero,.sat-stepbar)[hidden]{display:none!important}
-body[data-page="satellite"] :is(.projectbar,#topUpload){display:none!important}
-body[data-page="satellite"] .sat-layout-map-first{display:block}
-body[data-page="satellite"] .sat-subnav:not(.field-analytics-nav){display:flex;flex-wrap:wrap;gap:6px}
-body[data-page="satellite"] .sat-subnav button{flex:1 1 auto}
-body[data-page="satellite"] .sat-settings-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-bottom:14px}
-body[data-page="satellite"] [data-sat-panel="weather"] .field-weather{width:100%;max-width:none;box-sizing:border-box}
-@media(max-width:700px){body[data-page="satellite"] .sat-settings-grid{grid-template-columns:1fr}}
-</style><link rel="stylesheet" href="farm.css?v=907"><meta name="theme-color" content="#103f33"><link rel="stylesheet" href="agro.css?v=1001"></head>
-<body>
-<header class="topbar"><a class="brand" href="#" aria-label="GeoZoning — главная"><span class="brandmark">▥</span>GeoZoning<span class="brandlabel">FIELD INTELLIGENCE</span></a><span class="local-note">Версия 9 · спутник + поле</span><button class="quiet" id="helpButton">Как это работает</button></header>
-<main>
-<div class="pagehead"><div><div class="eyebrow">GEOZONING · ОТ СПУТНИКА ДО ПОЛЕВЫХ ЗАМЕРОВ</div><h1>Каждый участок.<br>Больше знаний о поле.</h1><p>Спутниковая карта, анализ снимков, оценка урожайности по пробам и понятный план осмотра для разных культур.</p><nav class="corn-intro" aria-label="Разделы приложения"><a href="#viewer">01 / Покрытие посева</a><a href="#cornPanel">02 / Урожайность</a><a href="#advisor">03 / Осмотр поля</a></nav></div><button class="primary" id="topUpload">＋ Снимок поля</button></div>
-<div class="projectbar"><div><span class="project-icon">▥</span><strong id="projectTitle">Новое исследование</strong><span id="projectStatus">Снимок → зоны → отчёт</span></div><div class="project-actions"><button id="openProject">Открыть проект</button><button id="saveProject" disabled>Сохранить проект</button></div><input id="projectInput" type="file" accept=".json,.pole" hidden></div>
-<div class="workspace">
-<aside class="controls">
-<div class="sectiontitle"><span class="step">01</span><h2>Исходный снимок</h2></div>
-<button id="dropzone" class="dropzone"><span class="upload-icon">⊞</span><strong>Выберите фотографию</strong><span>или перетащите её сюда</span><small>JPG, PNG, WebP · до 30 МБ</small></button><input type="file" id="fileInput" accept="image/jpeg,image/png,image/webp" hidden>
-<button class="demo-button" id="demoButton">Попробовать на демопримере</button>
-<div class="file-info" id="fileInfo" hidden></div>
-<details class="project-details"><summary>Паспорт поля</summary><label for="fieldName">Название поля<input id="fieldName" maxlength="100" placeholder="Например, Южное поле"></label><div class="metadata-grid"><label for="cropName">Культура<input id="cropName" maxlength="80" value="Не указана" placeholder="Пшеница, подсолнечник, соя…"></label><label for="surveyDate">Дата съёмки<input id="surveyDate" type="date"></label></div><label for="fieldNotes">Наблюдения<textarea id="fieldNotes" rows="3" maxlength="5000" placeholder="Фаза развития, густота, сорняки, полегание, что проверить…"></textarea></label><p class="hint">Укажите культуру вручную. По одному RGB-снимку приложение не определяет вид растения и не ставит агрономический диагноз.</p></details>
-<div class="sectiontitle settings-title"><span class="step">02</span><h2>Настройки анализа</h2></div>
-<label for="resolution">Детальность <output id="resolutionLabel">80 ячеек</output></label><input id="resolution" type="range" min="30" max="150" step="10" value="80"><div class="range-labels"><span>Крупные зоны</span><span>Больше деталей</span></div>
-<p class="tip-inline">Число ячеек по длинной стороне, не число зон. Больше ячеек — виднее мелкие участки, но заметнее шум.</p>
-<label for="threshold">Строгость распознавания зелени <output id="thresholdLabel">0,08</output></label><input id="threshold" type="range" min="0" max="30" value="8"><p class="hint">Более высокий порог отсекает слабые зелёные оттенки. Зоны пересчитываются автоматически.</p>
-<p class="tip-inline">0,08 — порог цветового индекса, а не 8% растений и не точность анализа.</p>
-<details class="advanced"><summary>Пороги зон</summary><div class="class-breaks"><label>«Мало» — ниже, %<input id="lowBreak" type="number" min="1" max="98" value="25"></label><label>«Много» — от, %<input id="highBreak" type="number" min="2" max="99" value="60"></label></div><p class="hint">Процент зелёных пикселей внутри каждой ячейки. Это оценка покрытия на снимке.</p></details>
-<button class="primary analyze" id="analyzeButton" disabled>Сформировать зоны</button>
-<div class="method-note"><span>ⓘ</span><p>Эта карта показывает зелень, а не урожайность. Сорняки тоже могут быть зелёными. Расчёт т/га — ниже, только по вашим замерам.</p></div>
-<div class="field-tools"><h2>Граница поля</h2><p class="hint" id="fieldStatus">Сейчас анализируется весь снимок.</p><button id="drawField" disabled>Обвести поле на снимке</button><div id="drawingActions" hidden><button id="finishField">Применить границу</button><button id="undoPoint">Убрать точку</button><button id="cancelField">Отмена</button></div><button id="clearField" class="quiet" hidden>Анализировать весь снимок</button></div>
-<details class="geo"><summary>Географическая привязка <span>Необязательно</span></summary><p class="hint">Для ортофотоплана, ориентированного севером вверх. Укажите координаты его краёв в WGS84. GPS центра фотографии недостаточно.</p><div class="geo-grid"><label>Запад, долгота<input id="west" type="number" step="any" placeholder="Например, 41.90"></label><label>Восток, долгота<input id="east" type="number" step="any" placeholder="41.91"></label><label>Юг, широта<input id="south" type="number" step="any" placeholder="45.00"></label><label>Север, широта<input id="north" type="number" step="any" placeholder="45.01"></label></div><label class="check"><input id="geoConfirm" type="checkbox">Снимок — ортофотоплан, границы проверены</label><p id="geoStatus" class="hint">Без привязки доступны PNG и отчёт.</p></details>
-</aside>
-<section class="mainpanel" aria-label="Карта зон">
-<div class="viewer-toolbar"><div class="segmented" aria-label="Режим просмотра"><button class="active" data-mode="zones" aria-pressed="true">Зоны</button><button data-mode="overlay" aria-pressed="false">На фото</button><button data-mode="original" aria-pressed="false">Снимок</button><button data-mode="compare" aria-pressed="false">Сравнение</button></div><span class="badge" id="dataBadge">Нет снимка</span><button id="focusMap" class="focus-map" disabled aria-pressed="false">Развернуть карту</button></div>
-<div id="mapLegend" class="map-legend" hidden aria-label="Легенда и фильтр зон"></div>
-<div class="viewer" id="viewer"><div id="emptyState" class="empty-state"><div class="empty-symbol">▧</div><h2>Карта появится сразу после загрузки</h2><p>Красный — мало зелени. Жёлтый — средне. Зелёный — много.<br>Нажмите на выделенный участок, чтобы узнать подробности.</p><button id="emptyDemo" class="light-button">Открыть демопример</button></div><canvas id="displayCanvas" hidden aria-label="Интерактивная карта зон. Выбрать участок также можно в списке ниже." tabindex="0"></canvas><div class="map-caption" id="mapCaption" hidden></div><div class="north" id="northArrow" hidden>N ↑</div><div class="zoom-tools" id="zoomTools" hidden><button id="zoomIn" aria-label="Увеличить карту">＋</button><output id="zoomLabel">100%</output><button id="zoomOut" aria-label="Уменьшить карту">−</button><button id="fitView">Весь снимок</button></div><div id="mapBusy" class="map-busy" hidden>Формируем зоны…</div></div>
-<div class="viewer-bottom"><span id="viewerStatus" role="status">Готово к загрузке</span><label id="opacityControl" hidden>Наложение <input id="opacity" type="range" min="20" max="100" value="70"><output id="opacityLabel">70%</output></label><label id="compareControl" hidden>Граница сравнения <input id="compare" type="range" min="0" max="100" value="50"></label></div>
-<div class="map-options" id="mapOptions" hidden><label><input type="checkbox" id="showContours" checked>Границы зон</label><label><input type="checkbox" id="showLabels" checked>Подписи</label><span>Нажмите на участок · Перетаскивайте для перемещения</span></div>
-<div id="surveyStrip" class="survey-strip" hidden><div><strong>Быстрый осмотр</strong><span id="surveyStatus">Участки с малым покрытием зеленью</span></div><div><button id="previousLow" aria-label="Предыдущий участок с малым покрытием">Назад</button><button id="nextLow">Следующий участок</button></div></div>
-<div id="qualityPanel" class="quality-panel" hidden></div>
-<div class="inspector" id="inspector" hidden aria-live="polite"></div>
-<section class="results" id="results" hidden><div id="analysisInsight" class="analysis-insight"></div><div class="result-heading"><h2>Распределение зон</h2><span id="resultMeta"></span></div><div class="stats" id="stats"></div><div class="distribution" id="distribution" aria-label="Доли зон"></div><p class="hint" id="coverageNote"></p><details class="zone-directory" open><summary id="zoneDirectoryTitle">Участки на карте</summary><div id="regionList" class="region-list"></div><button id="moreRegions" hidden>Показать ещё 40</button></details><div class="export-row"><div><h2>Скачать карту поля</h2><p class="hint">Экспортируется вся выбранная область, независимо от фильтра.</p></div><div class="export-buttons"><button id="pngExport">PNG с зонами</button><button id="reportExport">Отчёт</button><button id="csvExport">Таблица зон</button><button id="jsonExport" disabled>GeoJSON</button><button id="tiffExport" disabled>GeoTIFF</button></div></div></section>
-</section>
-</div>
-<section class="corn-credit" aria-label="Автор приложения"><div><span class="credit-brand">GEOZONING / FIELD INTELLIGENCE</span><p>От спутника и снимка — к понятному плану осмотра поля.</p></div><div class="signature"><small>Developed by</small><strong>Magomedaliev Ibragim</strong></div></section><footer><span>GeoZoning · Версия 9</span><span>Фотографии обрабатываются на устройстве · Спутниковый раздел использует открытые данные</span></footer>
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#103f33">
+<title>GeoZoning · Закрытый доступ</title>
+<link rel="icon" href="geozoning-mark.png">
+<style>
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;min-height:100svh;display:grid;place-items:center;padding:24px;color:#143e33;background:#f2f6ef;font:16px/1.5 "Segoe UI",Arial,sans-serif}
+main{width:min(100%,458px);padding:clamp(24px,6vw,42px);border:1px solid #dce5db;border-radius:22px;background:#fff;box-shadow:0 12px 50px #1937290d}
+header{display:flex;align-items:center;gap:10px;font-size:25px;letter-spacing:-.9px;font-weight:650}
+svg{display:block;width:52px;height:52px;border-radius:16px;margin:36px 0 17px;padding:13px;background:#e6f4ce;color:#155339}
+h1{font-size:clamp(24px,5vw,29px);letter-spacing:-.8px;line-height:1.2;margin:0 0 12px}
+p{color:#536a5f;margin:0}
+</style></head>
+<body><main>
+<header><img src="geozoning-mark.png" width="36" height="36" alt="">GeoZoning</header>
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="4" y="10" width="16" height="12" rx="3"/><path d="M7 10V7a5 5 0 0 1 10 0v3M12 15v3"/></svg>
+<div role="status"><h1>Доступ закрыт</h1><p>Чтобы открыть рабочее пространство, перейдите по полной личной ссылке GeoZoning.</p></div>
 </main>
-<div id="toast" role="alert" hidden></div>
-<dialog id="helpDialog"><button class="close" id="closeHelp" aria-label="Закрыть">×</button><div class="eyebrow">КОРОТКАЯ ИНСТРУКЦИЯ</div><h2>Как читать карту</h2><p>Загрузите JPG, PNG или WebP: анализ запускается автоматически. В каждой ячейке считается доля зелёных пикселей среди пригодных для оценки.</p><p><strong>Красный — мало зелени</strong> (меньше 25%). <strong>Жёлтый — средне</strong> (25–60%). <strong>Зелёный — много</strong> (от 60%). Пороги можно изменить. <strong>Серый</strong> — недостаточно данных из-за темноты, засветки или прозрачности.</p><p>Соседние ячейки одного класса объединяются в участки с номерами. Нажмите на участок на карте или в списке. Кнопки легенды показывают выбранный класс; «Все зоны» возвращает полную карту. В однородном снимке может быть один класс — приложение не придумывает различия.</p><p>Чтобы исключить дорогу или фон, нажмите «Обвести поле на снимке», поставьте минимум три точки по периметру и примените границу. Геоэкспорт сохраняет ступенчатые границы ячеек. Точность зависит от детальности и ручной привязки.</p><p>Тени, освещение, почва и фаза роста влияют на результат. Зелёный цвет не доказывает здоровье растения. Это RGB-оценка покрытия, не NDVI и не диагноз. Демо искусственное. Для точной GIS-карты нужен ортофотоплан севером вверх: GPS центра фотографии недостаточно.</p><p>Снимок обрабатывается на вашем устройстве и не сохраняется после закрытия страницы.</p><button class="primary" id="helpDone">Понятно</button></dialog>
-<script src="farm-core.js?v=1001"></script><script src="analysis.js"></script><script src="advice.js"></script><script src="corn.js"></script><script src="project.js"></script><script src="ai-demo.js"></script><script src="app-v2.js"></script><script src="workspace.js?v=901"></script><script src="advisor-ui.js"></script><script src="corn-ui.js?v=11"></script><script src="navigation.js?v=1001"></script><script src="field-hub.js?v=1001"></script><script src="ai-ui.js?v=4"></script>
-<script src="satellite-core.js?v=901"></script><script src="satellite-catalogs.js?v=904"></script><script src="satellite.js?v=1001"></script><script src="farm.js?v=1001"></script><script src="agro-core.js?v=1001"></script><script src="agro.js?v=1001"></script></body></html>
 
+</body></html>
