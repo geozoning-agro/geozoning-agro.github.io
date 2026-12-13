@@ -439,7 +439,7 @@
    $('annualDownload').onclick=()=>download('GeoZoning-'+year+'.csv',String.fromCharCode(65279)+rows.map(row=>row.join(';')).join(String.fromCharCode(13,10)),'text/csv;charset=utf-8');
    annual.hidden=false;
  }
- function resetSeason(){annual.hidden=true;seasonJob?.abort();seasonJob=null;seasonVisualJob?.abort();seasonVisualJob=null;stopSeason();seasonFrames=[];seasonIndex=0;$('seasonCount').textContent='0 дат';$('seasonEmpty').hidden=false;$('seasonEmpty').textContent=geometry?'Нажмите «Собрать сезон»: найдём снимки за отмеченные месяцы.':'Выберите поле и период. Мы соберём несколько реальных снимков и покажем изменение NDVI.';$('seasonViewer').hidden=true;$('seasonChart').replaceChildren();$('seasonSlider').value=0;$('seasonSlider').max=0;$('seasonSlider').disabled=true;$('seasonBuild').disabled=!geometry||!selectedMonths().length;$('seasonPlay').disabled=true;}
+ function resetSeason(){annual.hidden=true;seasonJob?.abort();seasonJob=null;seasonVisualJob?.abort();seasonVisualJob=null;stopSeason();seasonFrames=[];seasonIndex=0;$('seasonCount').textContent='Лента не загружена';$('seasonEmpty').hidden=false;$('seasonEmpty').textContent=geometry?'Нажмите «Собрать сезон»: найдём снимки за отмеченные месяцы.':'Выберите поле и период. Мы соберём несколько реальных снимков и покажем изменение NDVI.';$('seasonViewer').hidden=true;$('seasonChart').replaceChildren();$('seasonSlider').value=0;$('seasonSlider').max=0;$('seasonSlider').disabled=true;$('seasonBuild').disabled=!geometry||!selectedMonths().length;$('seasonPlay').disabled=true;}
  function seasonFrameImage(result){const savedCurrent=current,savedPrevious=previous,savedDelta=delta,savedMode=mode;current=result;previous=delta=null;mode='ndvi';paint();const src=overlay?.getElement()?.src||'';current=savedCurrent;previous=savedPrevious;delta=savedDelta;mode=savedMode;if(savedCurrent)paint();else{overlay?.remove();overlay=null;}return src;}
  function renderSeasonChart(){const chart=$('seasonChart');chart.replaceChildren();const means=seasonFrames.map(x=>x.result.stats.mean).filter(Number.isFinite),min=Math.min(...means),max=Math.max(...means),span=Math.max(.08,max-min);seasonFrames.forEach((frame,i)=>{const button=document.createElement('button');button.type='button';button.className='season-bar';button.style.setProperty('--height',`${28+62*(frame.result.stats.mean-min)/span}%`);button.setAttribute('aria-label',`${date(frame.item.properties.datetime)}, средний NDVI ${fmt(frame.result.stats.mean,2)}`);button.title=`${date(frame.item.properties.datetime)} · NDVI ${fmt(frame.result.stats.mean,2)}`;button.innerHTML=`<i></i><small>${new Date(frame.item.properties.datetime).toLocaleDateString('ru-RU',{month:'short',timeZone:'UTC'})}</small>`;button.onclick=()=>showSeasonFrame(i,false);chart.append(button);});}
  async function prefetchSeasonVisuals(frames){seasonVisualJob?.abort();const job=new AbortController();seasonVisualJob=job;for(const frame of [frames.at(-1),...frames.slice(0,-1)]){if(job.signal.aborted)break;try{const visual=await C.loadVisual(frame.item,frame.result,{GeoTIFF},job.signal);job.signal.throwIfAborted();const canvas=document.createElement('canvas');drawVisual(canvas,frame.result,visual,650);frame.visualUrl=canvas.toDataURL('image/jpeg',.9);}catch(e){if(job.signal.aborted)break;frame.visualError='Цветной снимок не загрузился. Откройте запись в каталоге или выберите другую дату.';}if(seasonFrames[seasonIndex]===frame)showSeasonFrame(seasonIndex,false);}if(seasonVisualJob===job)seasonVisualJob=null;}
@@ -753,6 +753,9 @@
  window.GeoZoningSatellite={startTour};
  window.GZsat={
    ready,tab:switchSatTab,risks:renderRisks,selectAnalytics,
+   pointPlan(){if(!current?.stats.valid)return false; $("storyScout").click();return true},
+   compareHistory:previousSeasons,
+   analysisInputs:()=>seasonFrames.slice(),
    snapshot:()=>({geometry,shot:current?summaryOf(current,delta):null,points:scouting,season:seasonFrames.map(x=>summaryOf(x.result))}),
    async restore(f){
      await ready();cancelDraw();stopActive();boundaryHistory=[];
@@ -782,17 +785,17 @@
  const past=document.createElement('section');past.className='farm-box farm-past';seasonSection.append(past);
  function previousSeasons(){
    if(!document.getElementById('seasonCompareIntro')){
-     const title=seasonSection.querySelector('h3');
+     const title=seasonCard.querySelector('h3');
      if(title){
        title.textContent='Сезонность поля';
-       title.insertAdjacentHTML('afterend','<div id="seasonCompareIntro" class="season-compare-intro"><div><strong>Сравнивайте поле по годам</strong><p>Выберите год и месяцы, нажмите «Собрать сезон», затем повторите для другого года. Для сравнения выбирайте одинаковые месяцы.</p></div><a href="#seasonCompare" id="seasonCompareLink">К графику по годам ↓</a></div>');
-       $('seasonCompareLink').onclick=e=>{e.preventDefault();past.scrollIntoView({block:'start'});past.focus({preventScroll:true});};
+       title.insertAdjacentHTML('afterend','<div id="seasonCompareIntro" class="season-compare-intro"><div><strong>Сравнивайте поле по годам</strong><p>Для просмотра снимков выберите один год. Для сопоставления нескольких лет используйте «Сравнение» выше.</p></div><a href="#seasonCompare" id="seasonCompareLink">К графику по годам ↓</a></div>');
+       $('seasonCompareLink').onclick=e=>{e.preventDefault();(seasonSection.querySelector('.gz-card')||past).scrollIntoView({block:'start'});};
      }
    }
    past.id='seasonCompare';past.tabIndex=-1;
    const groups=window.Farm?.active()?.seasons||{};
    const years=Object.keys(groups).sort().reverse();
-   past.innerHTML='<div class="farm-overline">ИСТОРИЯ НАБЛЮДЕНИЙ</div><h3>Сравнение сезонов</h3><p>Соберите сезон за разные годы. В таблице останутся доступные месяцы по текущей границе. Учитывайте культуру, фазу и дату посева.</p>';
+   past.innerHTML='<div class="farm-overline">ИСТОРИЯ НАБЛЮДЕНИЙ</div><h3>Сравнение сезонов</h3><p>Здесь хранится история NDVI для текущего контура. Под значением указаны день и месяц съёмки.</p>';
    past.insertAdjacentHTML('beforeend','<p><b>Плодородие почвы</b> оценивают по почвенным анализам. NDVI отражает растительность. Для графиков гумуса, pH, фосфора и калия нужны измерения за соответствующие годы.</p>');
    if(!years.length){past.insertAdjacentHTML('beforeend','<div class="season-empty"><strong>Здесь появится график по годам</strong><p>Выберите поле на карте, затем соберите два сезона.</p></div>');return;}
    past.insertAdjacentHTML('beforeend','<div class="season-empty"><strong>Сезонов на графике: '+years.length+'</strong><p>'+(years.length===1?'Выберите другой год в форме выше и соберите второй сезон.':'Сравните точки за одинаковые месяцы. Наведите курсор на точку, чтобы увидеть дату и покрытие поля.')+'</p></div>');
@@ -814,7 +817,7 @@
    past.insertAdjacentHTML('beforeend','<h4>NDVI по месяцам за разные годы</h4><div class="farm-scroll">'+svg+'</div><div class="farm-row">'+years.map((year,k)=>`<span style="color:${palette[k%palette.length]};font-weight:700">● ${escape(year)}</span>`).join('')+'</div><p>Пробелы означают отсутствие наблюдений. Линии соединяют только соседние месяцы. Разница может зависеть от культуры, даты посева, погоды и качества снимков.</p>');
    const rows=years.map(y=>`<tr><th>${escape(y)}</th>${monthNames.map((m,i)=>{
      const x=groups[y].find(q=>Number(q.date.slice(5,7))===i+1);
-     return x?`<td style="background:rgba(95,168,91,${Math.min(.6,Math.max(0,x.mean*.65))})" title="${date(x.date)} · ${fmt(x.coverage*100)}%">${fmt(x.mean,2)}</td>`:'<td>—</td>'
+     return x?`<td style="background:rgba(95,168,91,${Math.min(.6,Math.max(0,x.mean*.65))})" title="${date(x.date)} · ${fmt(x.coverage*100)}%">${fmt(x.mean,2)}<small>${date(x.date).slice(0,5)}</small></td>`:'<td>—</td>'
    }).join('')}</tr>`).join('');
    past.insertAdjacentHTML('beforeend',`<div class="farm-scroll"><table><thead><tr><th>NDVI</th>${monthNames.map(m=>'<th>'+m.slice(0,3)+'</th>').join('')}</tr></thead><tbody>${rows}</tbody></table></div>`);
  }

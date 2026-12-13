@@ -6,7 +6,7 @@
  const q=s=>document.querySelector(s),key=practice?'gz-demo-v9':'gz-farm-v9',today=()=>{
    const now=new Date();return new Date(now.getTime()-now.getTimezoneOffset()*60000).toISOString().slice(0,10)
  };
- if(practice)q('.pagehead').insertAdjacentHTML('afterend','<div class="farm-practice">Учебный режим · поля и журнал доступны только в этой вкладке. Фото хранятся до перезагрузки. <a href="?v=903#home">Вернуться в хозяйство</a></div>');
+ if(practice)q('.pagehead').insertAdjacentHTML('afterend','<div class="farm-practice">Учебный режим · поля и журнал доступны только в этой вкладке. Фото хранятся до перезагрузки. <a href="?v=1001#home">Вернуться в хозяйство</a></div>');
  const temporaryPhotos=new Map(); // Учебные фотографии не попадают в основное хранилище.
  const fmt=(n,d=1)=>Number.isFinite(n)?n.toLocaleString('ru-RU',{maximumFractionDigits:d}):'—';
  const money=n=>Number.isFinite(n)?fmt(n,0)+' ₽':'—',day=s=>s?new Date(s+'T12:00:00').toLocaleDateString('ru-RU'):'—';
@@ -14,7 +14,10 @@
  const fieldName=f=>f.name||'Новое поле',area=g=>String(Number(SatelliteCore.area(g.coordinates[0]).toFixed(2)));
  const read=(k,fallback)=>{try{return JSON.parse((practice?sessionStorage:localStorage).getItem(k))??fallback}catch{return fallback}};
  const saved=read(key,[]),archived=saved.filter(f=>f.archived),fields=saved.filter(f=>!f.archived);
- if(practice)for(const f of saved)f.photo=false;
+ if(practice)for(const f of saved){
+   f.photo=false;
+   for(const s of f.agro?.surveys||[])delete s.photo;
+ }
  if(!practice&&!saved.length){
    const old=hub.initial();
    if(old.costs.length||old.journal.length||old.area)fields.push({...fresh('Журнал до обновления'),...old});
@@ -25,7 +28,7 @@
  let active=fields.find(f=>f.id===read(key+'-active',''))||fresh(),switching=false,writing=null,scan=null,saveTimer,photoRevision=0;
  const known=()=>fields.includes(active),remember=()=>{if(!known())fields.push(active)};
  function persist(){
-   if(!known()&&(active.name||active.crop||active.geometry||active.costs.length||active.journal.length||active.tasks.length||active.area||active.rotation.length||active.rate||active.price||active.sow||active.stage!=='unknown'))remember();
+   if(!known()&&(active.name||active.crop||active.geometry||active.costs.length||active.journal.length||active.tasks.length||active.agro?.surveys?.length||active.agro?.harvest?.length||active.area||active.rotation.length||active.rate||active.price||active.sow||active.stage!=='unknown'))remember();
    try{
      const storage=practice?sessionStorage:localStorage;
      storage.setItem(key,JSON.stringify(fields.concat(archived)));
@@ -107,7 +110,7 @@
    <button data-start="map"><b>Обвести на карте</b><span>Найдите хозяйство и укажите границу</span></button>
    <button data-start="file"><b>Импорт GeoJSON</b><span>Готовый контур в координатах WGS84</span></button>
    <button data-start="photo"><b>Загрузить фотографию</b><span>JPG, PNG или WebP до 30 МБ</span></button>
-   <button data-start="demo"><b>Открыть пример</b><span>Ставропольский край · июль 2025</span></button></div>${practice?'':'<p><a href="?v=903&amp;demo=1#home" target="_blank" rel="noopener">Попробовать в отдельной учебной вкладке ↗</a></p>'}`);
+   <button data-start="demo"><b>Открыть пример</b><span>Ставропольский край · июль 2025</span></button></div>${practice?'':'<p><a href="?v=1001&amp;demo=1#home" target="_blank" rel="noopener">Попробовать в отдельной учебной вкладке ↗</a></p>'}`);
    dialog.querySelectorAll('[data-start]').forEach(b=>b.onclick=async()=>{
      const kind=b.dataset.start;dialog.close();
      if(!await change(fresh(),kind==='photo'?'map':'satellite'))return;
@@ -141,15 +144,16 @@
    active.rotation=active.rotation.filter(x=>x.year!==year);active.rotation.push({year,crop});$('rotationCrop').value='';persist();refresh()};
  const calc=document.createElement('section');calc.className='farm-box';
  calc.innerHTML=`<div class="farm-row"><h3>Рентабельность поля</h3><button id="farmCSV">Скачать CSV</button></div>
- <div class="farm-inputs"><label>Площадь, га<input type="number" id="calcArea" min="0" step="any"></label><label>Урожайность, т/га<input id="calcRate" type="number" min="0" step="any" placeholder="Введите значение"></label><label>Цена, ₽/т<input id="calcPrice" type="number" min="0" step="any" placeholder="Введите значение"></label><label>Расходы по журналу<input id="calcCosts" readonly></label></div><div id="calcResults"></div><p>Расчёт по введённой урожайности и всем расходам поля. Добавьте расходы ниже. При нулевых затратах рентабельность не определяется.</p>`;
+ <div class="farm-inputs"><label>Площадь, га<input type="number" id="calcArea" min="0" step="any"></label><label>Урожайность, т/га<input id="calcRate" type="number" min="0" step="any" placeholder="Введите значение"></label><label>Цена, ₽/т<input id="calcPrice" type="number" min="0" step="any" placeholder="Введите значение"></label><label>Расходы по журналу<input id="calcCosts" readonly></label></div><div id="calcResults"></div><p>В расчёт входят затраты выбранного сезона, в том числе осенние работы под урожай следующего года.</p>`;
  q('[data-field-panel="costs"]').prepend(calc);$('fieldArea').step='any';
  function economics(){
-   const f=active,cost=f.costs.reduce((sum,c)=>sum+c.amount,0);
+   const f=active,year=String(f.budgetYear||today().slice(0,4)),cost=f.costs.filter(x=>String(x.season||x.date.slice(0,4))===year).reduce((sum,c)=>sum+c.amount,0);
    $('calcCosts').value=money(cost);
    const r=core.economic($('calcArea').valueAsNumber,$('calcRate').valueAsNumber,$('calcPrice').valueAsNumber,cost);
    $('calcResults').innerHTML=r?`<div class="farm-stats">${[['Сбор',fmt(r.mass,2)+' т'],['Выручка',money(r.revenue)],['Прибыль',money(r.profit)],['Рентабельность затрат',r.roi==null?'—':fmt(r.roi)+'%'],['Прибыль / га',money(r.perHa)],['Безубыточность',r.breakEven==null?'—':fmt(r.breakEven,2)+' т/га']].map(([label,v])=>`<div><span>${label}</span><b>${v}</b></div>`).join('')}</div>`:'<p>Укажите площадь, урожайность и цену для расчёта.</p>';
+   if(!cost)$('calcResults').insertAdjacentHTML('beforeend','<p class="gz-warn">Добавьте расходы за выбранный сезон, чтобы рассчитать прибыль и точку безубыточности.</p>');
    $('farmCSV').disabled=!r;
-   $('farmCSV').onclick=()=>{const rows=[['Площадь, га','т/га','₽/т','Расходы, ₽','Сбор, т','Выручка, ₽','Прибыль, ₽','Рентабельность, %','Прибыль на га, ₽','Порог, т/га'],[f.area,f.rate,f.price,cost,r.mass,r.revenue,r.profit,r.roi,r.perHa,r.breakEven].map(v=>v==null?'':String(Number(Number(v).toFixed(2))).replace('.',','))];download(new Blob(['\uFEFF'+rows.map(a=>a.join(';')).join('\r\n')],{type:'text/csv;charset=utf-8'}),'GeoZoning-economy.csv')};
+   $('farmCSV').onclick=()=>{const rows=[['Сезон','Площадь, га','т/га','₽/т','Расходы, ₽','Сбор, т','Выручка, ₽','Прибыль, ₽','Рентабельность, %','Прибыль на га, ₽','Порог, т/га'],[year,f.area,f.rate,f.price,cost,r.mass,r.revenue,r.profit,r.roi,r.perHa,r.breakEven].map(v=>v==null?'':String(Number(Number(v).toFixed(2))).replace('.',','))];download(new Blob(['\uFEFF'+rows.map(a=>a.join(';')).join('\r\n')],{type:'text/csv;charset=utf-8'}),'GeoZoning-economy.csv')};
  }
 
  function stats(f){
@@ -224,7 +228,7 @@
    if(switching)return;
    const val=$(id).value;
    if(['area','price','rate'].includes(k)&&val!==''&&(!Number.isFinite(+val)||+val<0))return;
-   active[k]=val.trim();syncInputs(id);
+   active[k]=val.trim();if(['rate','price'].includes(k))window.GZA?.budget(active);syncInputs(id);
    if(k==='area')hub.refresh();
    if(k==='stage'&&state.result)paintAdvice();
    if(k==='name'&&active.shot)$('satResultTitle').textContent=day(active.shot.date)+' · '+fieldName(active);
@@ -252,10 +256,10 @@
    $('rotationList').innerHTML=f.rotation.map(x=>`<p>${esc(x.year)} · ${esc(x.crop)}</p>`).join('');
    $('farmArchive').innerHTML=f.history.slice(0,30).map(x=>`<div class="farm-row farm-observation"><b>${day(x.date)}</b><span>${esc(x.source)} · NDVI ${fmt(x.mean,2)} · ${fmt(x.coverage*100)}%</span><button data-scene-id="${esc(x.id)}">На карту →</button></div>`).join('')||'<p>Выберите снимок на карте.</p>';
    if(!total&&f.geometry)$('reportState').textContent='Спутниковые материалы доступны в разделе «Спутник → Данные снимка». Ниже расположены отчёты по фотографии.';
-   summary();economics();if(document.body.dataset.page==='monitor')table();
+   summary();economics();if(document.body.dataset.page==='monitor')table();window.GZA?.refresh(f);
  }
 
- function use(f){
+ function use(f){window.GZA?.initField(f);
    active=f;syncInputs();hub.use(f);persist();document.dispatchEvent(new Event('gz:active'));sat.risks();refresh();
  }
  function removePhoto(){
@@ -312,7 +316,7 @@
  }
  document.addEventListener('gz:boundary',onBoundary);
  document.addEventListener('gz:edited',e=>{
-   active.geometry=e.detail.geometry;active.area=area(active.geometry);active.shot=null;active.seasons={};active.history=[];active.visits=[];use(active)
+   window.GZA?.saveBoundary(active,e.detail.geometry);active.geometry=e.detail.geometry;active.area=area(active.geometry);active.shot=null;active.seasons={};active.history=[];active.visits=[];use(active)
  });
  document.addEventListener('gz:empty',()=>{if(!switching){
    if(state.source){const f=active;if(!f.photo)toast('Контур снят с карты. Сохраните фото перед выбором другого поля.');return}
@@ -364,13 +368,13 @@
    if(d.sceneId){const shot=active.history.find(s=>s.id===d.sceneId);if(shot){active.shot=shot;persist();await change(active,'satellite',true)}}
    if(el.closest('.next-task')&&el.hash==='#yield'||el.id==='homeSamples'||el.contains($('homeSamples')))sat.selectAnalytics(true);
  });
- $('farmCurrent').onchange=e=>change(fields.find(x=>x.id===e.target.value),document.body.dataset.page==='satellite'?'satellite':'summary');
+ $('farmCurrent').onchange=e=>change(fields.find(x=>x.id===e.target.value),document.body.dataset.page==='field'?null:document.body.dataset.page);
  $('farmKeep').onclick=saveActive;
  document.addEventListener('change',e=>{if(e.target.id==='satLibrary'){e.stopImmediatePropagation();const next=fields.find(x=>x.id===e.target.value);if(next)change(next,'satellite')}},true);
  $('farmBackup').onclick=async()=>{
    try{
      if(active.photo&&state.source)await storePhoto();
-     const copies=await Promise.all(fields.concat(archived).map(async f=>({...f,project:f.photo?await photoDb(f.id):null})));
+     const copies=await Promise.all(fields.concat(archived).map(async f=>({...f,project:f.photo?await photoDb(f.id):null,media:await window.GZA?.exportData(f)})));
      if(copies.some(f=>f.photo&&!f.project))throw Error();
      download(new Blob([JSON.stringify({format:'GeoZoning-farm-1',fields:copies})],{type:'application/json'}),'GeoZoning-'+today()+'.json');
    }catch{toast('Не удалось создать копию. Дождитесь окончания обработки.')}
@@ -402,7 +406,7 @@
        f.shot=raw.shot||null;
        for(const [year,arr] of Object.entries(raw.seasons||{}))if(/^\d{4}$/.test(year)&&Array.isArray(arr))f.seasons[year]=arr;
        for(const s of [...f.history,...Object.values(f.seasons).flat(),...(f.shot?[f.shot]:[])])if(!validDate(s.date)||typeof s.source!=='string'||typeof s.id!=='string'||!Number.isFinite(s.coverage))throw Error();
-       if(raw.project){await photoDb(f.id,FieldProject.validate(raw.project,A));f.photo=true}
+       await window.GZA?.importData(f,raw);if(raw.project){await photoDb(f.id,FieldProject.validate(raw.project,A));f.photo=true}
        additions.push(f);
      }
      const nf=fields.length,na=archived.length;
@@ -422,13 +426,13 @@
    }
    return true;
  }
- window.Farm={active:()=>active,refresh,saveActive,persist,summary,dirty,canReplace};
+ window.Farm={active:()=>active,fields:()=>fields.slice(),change,record,stats,practice,syncInputs,refresh,saveActive,persist,summary,dirty,canReplace};
  $('satSave').textContent='Сохранить поле';
  $('satName').maxLength=100;
  $('helpButton').addEventListener('click',e=>{
    if(!['satellite','monitor','field','yield'].includes(document.body.dataset.page))return;
    e.stopImmediatePropagation();
-   modal('Справка GeoZoning',`<p>Добавьте поле через карту или GeoJSON. Название, культуру и фазу можно изменить в паспорте. Контуры и журнал сохраняются в браузере.</p><p>После загрузки фотографии нажмите «Сохранить поле», чтобы сохранить также снимок и замеры на этом устройстве. Для переноса используйте копию в «Мониторинге».</p><p>NDVI показывает растительность. Для сравнения двух дат выберите «Поле и снимки» и нажмите «Сравнить». Штриховка означает отсутствие данных.</p><button id="farmHelp">Открыть инструкцию</button>`);
+   modal('Справка GeoZoning',`<p>Добавьте поле через карту или GeoJSON. Название, культуру и фазу можно изменить в паспорте. Контуры и журнал сохраняются в браузере.</p><p>После загрузки фотографии нажмите «Сохранить поле», чтобы сохранить также снимок и замеры на этом устройстве. Для переноса используйте копию в разделе «Мои поля».</p><p>NDVI показывает растительность. Для сравнения двух дат выберите «Поле и снимки» и нажмите «Сравнить». Штриховка означает отсутствие данных.</p><button id="farmHelp">Открыть инструкцию</button>`);
    $('farmHelp').onclick=()=>{dialog.close();go('satellite');sat.tab('help')};
  },true);
  const initial=active;

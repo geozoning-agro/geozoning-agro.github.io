@@ -40,8 +40,9 @@ const FarmCore=(()=>{
  }
  function economic(ha,rate,price,cost){
    if(![ha,rate,price,cost].every(v=>Number.isFinite(v)&&v>=0)||!ha)return null;
-   const mass=ha*rate,revenue=mass*price,profit=revenue-cost;
-   return {mass,revenue,profit,perHa:profit/ha,roi:cost?100*profit/cost:null,breakEven:price?cost/(ha*price):null};
+   const mass=ha*rate,revenue=Math.round(mass*price*100)/100,profit=cost>0?Math.round((revenue-cost)*100)/100:null;
+   if(!Number.isFinite(revenue)||!Number.isFinite(mass))return null;
+   return {mass,revenue,profit,perHa:profit==null?null:profit/ha,roi:cost?100*profit/cost:null,breakEven:price&&cost?cost/(ha*price):null};
  }
  function status(f,now=Date.now()){
    const s=f.shot;
