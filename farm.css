@@ -75,6 +75,13 @@ body:is([data-page="assistant"],[data-page="monitor"],[data-page="home"]) .farm-
 .farm-bands button[data-index]:focus-visible{outline:2px solid #498662;outline-offset:3px}
 .farm-bands #bandUse{cursor:pointer}
 .farm-bands #bandUse:hover{background:#0d402e}
+.season-compare-intro{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;margin:14px 0 20px;padding:18px 22px;background:linear-gradient(115deg,#174535,#245e48);color:#fff;border-radius:14px}
+.season-compare-intro strong{font-size:19px}
+.season-compare-intro p{margin:6px 0 0;color:#e2f0e7;font-size:14px;max-width:56ch}
+.season-compare-intro a{display:inline-block;background:#d8efa9;color:#173d2d;padding:10px 14px;border-radius:9px;font-weight:700;text-decoration:none}
+#seasonCompare{scroll-margin-top:110px}
+.season-empty{margin:14px 0;padding:14px 18px;background:#eef5eb;border:1px solid #dce9d9;border-radius:12px}
+.season-empty p{margin:4px 0 0}
 .farm-scale{display:flex;align-items:center;gap:10px}
 .farm-scale i{background:linear-gradient(90deg,#9c543d,#e7cb8d,#377a50);width:180px;height:7px;border-radius:8px}
 .sat-map-bottom .farm-choice{display:flex;align-items:center;gap:8px}

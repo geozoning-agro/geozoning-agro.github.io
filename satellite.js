@@ -781,11 +781,21 @@
  }
  const past=document.createElement('section');past.className='farm-box farm-past';seasonSection.append(past);
  function previousSeasons(){
+   if(!document.getElementById('seasonCompareIntro')){
+     const title=seasonSection.querySelector('h3');
+     if(title){
+       title.textContent='Сезонность поля';
+       title.insertAdjacentHTML('afterend','<div id="seasonCompareIntro" class="season-compare-intro"><div><strong>Сравнивайте поле по годам</strong><p>Выберите год и месяцы, нажмите «Собрать сезон», затем повторите для другого года. Для сравнения выбирайте одинаковые месяцы.</p></div><a href="#seasonCompare" id="seasonCompareLink">К графику по годам ↓</a></div>');
+       $('seasonCompareLink').onclick=e=>{e.preventDefault();past.scrollIntoView({block:'start'});past.focus({preventScroll:true});};
+     }
+   }
+   past.id='seasonCompare';past.tabIndex=-1;
    const groups=window.Farm?.active()?.seasons||{};
    const years=Object.keys(groups).sort().reverse();
    past.innerHTML='<div class="farm-overline">ИСТОРИЯ НАБЛЮДЕНИЙ</div><h3>Сравнение сезонов</h3><p>Соберите сезон за разные годы. В таблице останутся доступные месяцы по текущей границе. Учитывайте культуру, фазу и дату посева.</p>';
    past.insertAdjacentHTML('beforeend','<p><b>Плодородие почвы</b> оценивают по почвенным анализам. NDVI отражает растительность. Для графиков гумуса, pH, фосфора и калия нужны измерения за соответствующие годы.</p>');
-   if(!years.length){past.insertAdjacentHTML('beforeend','<p>Для сравнения выберите год и месяцы выше, нажмите «Собрать сезон», затем повторите для другого года. График появится здесь.</p>');return;}
+   if(!years.length){past.insertAdjacentHTML('beforeend','<div class="season-empty"><strong>Здесь появится график по годам</strong><p>Выберите поле на карте, затем соберите два сезона.</p></div>');return;}
+   past.insertAdjacentHTML('beforeend','<div class="season-empty"><strong>Сезонов на графике: '+years.length+'</strong><p>'+(years.length===1?'Выберите другой год в форме выше и соберите второй сезон.':'Сравните точки за одинаковые месяцы. Наведите курсор на точку, чтобы увидеть дату и покрытие поля.')+'</p></div>');
    const palette=['#176149','#bc662b','#477db2','#9265aa','#ba8e22','#388c95'];
    const width=900,height=300,left=52,right=20,top=20,bottom=44;
    const xx=m=>left+m*(width-left-right)/11,yy=n=>top+(1-n)*(height-top-bottom)/1.2;
